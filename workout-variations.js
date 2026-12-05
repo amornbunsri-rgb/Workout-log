@@ -224,14 +224,19 @@
   function fillListText() {
     var e = split($('varListEx').value);
     var info = App.listExercisesForVariations().filter(function (x) { return x.category === e.category && x.name === e.name; })[0];
-    $('varListText').value = info ? info.effective.join('\n') : '';
+    $('varListText').value = info ? info.effective.map(function (v) { return (info.oneSided || []).indexOf(v) >= 0 ? v + ' (uni)' : v; }).join('\n') : '';
     $('varListMsg').textContent = info ? (info.custom ? 'This is your own list.' : (info.effective.length ? 'This is the default list from the library. Saving makes it your own.' : 'No list yet. Add variations and save.')) : '';
   }
   $('varListEx').onchange = fillListText;
   $('varListSave').onclick = function () {
     var e = split($('varListEx').value);
-    var lines = $('varListText').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-    App.setCustomVariations(e.category, e.name, lines);
+    var oneSided = [];
+    var lines = $('varListText').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (l) {
+      var uni = /\s*\(uni\)$/i.test(l), nm = l.replace(/\s*\(uni\)$/i, '').trim();
+      if (uni && nm) oneSided.push(nm);
+      return nm;
+    }).filter(Boolean);
+    App.setCustomVariations(e.category, e.name, lines, oneSided);
     App.showToast(lines.length ? 'Variations saved' : 'List cleared');
     fillListText();
   };

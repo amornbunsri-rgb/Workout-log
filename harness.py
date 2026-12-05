@@ -2,7 +2,7 @@ import json, threading, http.server, socketserver, functools, os, re
 from playwright.sync_api import sync_playwright
 HERE=os.path.dirname(os.path.abspath(__file__))
 APP=os.environ.get('APP',os.path.dirname(HERE))   # the folder with the app files
-BACKUP=os.environ.get('WORKOUT_BACKUP',os.path.join(HERE,'sample-backup.json'))  # a backup export to test against
+BACKUP=os.environ.get('WORKOUT_BACKUP',os.path.join(os.path.dirname(HERE),'workout-backup-2026-12-04.json'))  # a backup export to test against
 PORT=8765
 _SRV=None
 _PW=None

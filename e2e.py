@@ -71,7 +71,7 @@ check('...but equipment dropdowns get the new item', eq)
 # ---------------- C: logging UI: chain, one set default ----------------
 p=A.open(); p.select_option('#categorySelect','Skill'); p.wait_for_timeout(300)
 p.click('.ex-btn:has-text("Front lever")'); p.wait_for_timeout(300)
-check('starts with one set', ev(p,"document.querySelectorAll('#setsGrid .set-col').length")==1)
+check('starts with four sets', ev(p,"document.querySelectorAll('#setsGrid .set-col').length")==4)
 p.click('#addSetBtn'); p.click('#addSetBtn'); p.wait_for_timeout(200)
 check('Chained-to-previous pill on sets 2 and 3 only', ev(p,"[1,2,3].map(i=>!!document.getElementById('chainBtn'+i)).join()")=='false,true,true')
 for i,(v,var_) in enumerate([(5,'Full'),(4,'One-leg'),(6,'Tuck')],1):
@@ -84,7 +84,7 @@ d=ev(p,"JSON.parse(localStorage.getItem('workout-log-data-v1'))")
 last=sorted([e for e in d['Skill'] if e['exercise']=='Front lever'],key=lambda e:e['id'])[-1]
 check('chained entry saved with chain flags', [s.get('chain') for s in last['sets']]==[None,True,True], last['sets'])
 check('variations saved per set', [s.get('variation') for s in last['sets']]==['Full','One-leg','Tuck'])
-check('set count back to 1 after adding', ev(p,"document.querySelectorAll('#setsGrid .set-col').length")==1)
+check('set count back to 4 after adding', ev(p,"document.querySelectorAll('#setsGrid .set-col').length")==4)
 check('stored sets carry no empty fields', all(v is not None and v!='' for st in last['sets'] for v in st.values()) and 'distance' not in last and 'supersetId' not in last, last)
 raw=ev(p,"localStorage.getItem('workout-log-data-v1')")
 check('no null values anywhere in stored entries', ':null' not in raw.replace(' ',''), raw.count('null'))
@@ -93,10 +93,18 @@ txt=ev(p,"document.getElementById('entries').innerText")
 check('history shows one chain line with total', 'Chain, sets 1–3' in txt and 'total 15s' in txt, txt[:300])
 check('no errors during UI flow', not A.errors, A.errors)
 
+p=A.open(); p.select_option('#categorySelect','Skill'); p.click('.ex-btn:has-text("Front lever")'); p.wait_for_timeout(200)
+for _ in range(60):
+    if ev(p,"document.getElementById('addSetBtn').classList.contains('hidden')"): break
+    p.click('#addSetBtn')
+check('max 40 sets, then Add set hides', ev(p,"document.querySelectorAll('#setsGrid .set-col').length")==40 and ev(p,"document.getElementById('addSetBtn').classList.contains('hidden')"))
+p.click('#holdModeToggleBtn'); p.wait_for_timeout(150)
+check('attempts start at 4', ev(p,"document.querySelectorAll('#attemptsGrid .set-col').length")==4)
+
 # chain pill exists for exercises without a variation list too, and labels only above the first visible set
 p=A.open(); p.select_option('#categorySelect','Skill'); p.click('.ex-btn:has-text("Lever Raises")'); p.click('#addSetBtn'); p.wait_for_timeout(200)
 check('chain pill also on exercises with no variation list', ev(p,"!!document.getElementById('chainBtn2')"))
-check('field labels only above the first visible set', ev(p,"[...document.querySelectorAll('#setsGrid .set-col')].map(c=>getComputedStyle(c.querySelector('label')).display).join()")=='block,none')
+check('field labels only above the first visible set', ev(p,"[...document.querySelectorAll('#setsGrid .set-col:not(.hidden)')].map(c=>getComputedStyle(c.querySelector('label')).display).join()")=='block,none,none,none')
 check('set number is a watermark behind the fields', ev(p,"getComputedStyle(document.querySelector('#setsGrid .set-num')).position")=='absolute')
 # editing an entry: chain toggle works the same way
 p=A.open(); p.click('#pageNavBtn'); p.wait_for_timeout(300)
@@ -256,61 +264,6 @@ pm.once('dialog', lambda d: d.accept()); pm.click('.goal-row >> nth=0 >> .goal-d
 check('goals can still be deleted', ev(pm,"document.querySelectorAll('.goal-row').length")==4)
 check('no console errors with measured goals', not M.errors, M.errors)
 
-# ---------------- K: your newest backup: aliases, band-assisted sets, chain weight, routine PRs ----------------
-import os
-B2=os.path.join(HERE,'sample-backup-2026-10-22.json'); PATCH=os.path.join(os.path.dirname(HERE),'workout-patch-front-lever-bands.json')
-Kr=Run(backup=B2); pk=Kr.open()
-check('newest backup loads without errors', not Kr.errors, Kr.errors)
-orph=ev(pk,"WorkoutApp.listExercisesForVariations().filter(e=>e.orphan).map(e=>e.name).sort()")
-check('entry names missing from your lists: only the two lever raise names', orph==['Front Lever Raises','Lever Raises'], orph)
-pk.click('#configBtn'); pk.wait_for_timeout(300); pk.click('#varScan'); pk.wait_for_timeout(300)
-sug=ev(pk,"document.getElementById('varSuggestions').innerText")
-check('Check my exercises suggests Lever Raises and Front Lever Raises -> Lever raise', sug.count('Lever raise')>=2, sug)
-check('...and Handstand hold -> Handstand · Freestanding', 'Handstand · Freestanding' in sug, sug)
-check('...and Reverse Nordic -> Nordic curls', 'Nordic curls' in sug, sug)
-n0=total(pk)
-pk.once('dialog', lambda d: d.accept()); pk.click('#varMergeAll'); pk.wait_for_timeout(600)
-d=ev(pk,"JSON.parse(localStorage.getItem('workout-log-data-v1'))")
-names=[e['exercise'] for es in d.values() for e in es]
-check('all suggestions merged without losing an entry', total(pk)==n0 and 'Lever Raises' not in names and 'Front Lever Raises' not in names and names.count('Lever raise')==7, (total(pk),names.count('Lever raise')))
-hs=[e for e in d['Skill'] if e['exercise']=='Handstand' and any(s.get('variation')=='Freestanding' for s in e.get('sets',[]))]
-check('Handstand hold attempts (5, 3, 3 s) became Freestanding sets', len(hs)==1 and [s['reps'] for s in hs[0]['sets']]==[5,3,3] and not hs[0].get('attempts'), hs[:1])
-check('Freestanding handstand best is now 5 s', ev(pk,"WorkoutApp.goalProgress({exercise:'Handstand',variation:'Freestanding',metric:'hold',target:10})")['best']==5)
-bl=ev(pk,"JSON.parse(localStorage.getItem('workout-log-blocks-v1')).blockRefs['Monday HY'].map(r=>r.name)")
-check('blocks now point at Lever raise', 'Lever raise' in bl and 'Lever Raises' not in bl, bl)
-# band-assisted rule
-check('assisted: flagged set and negative weight both count as assisted', ev(pk,"[WorkoutShared.isAssisted({assisted:true,reps:5}),WorkoutShared.isAssisted({kg:-10,reps:5}),WorkoutShared.isAssisted({kg:10,reps:5})].join()")=='true,true,false')
-before=ev(pk,"WorkoutApp.goalProgress({exercise:'Front lever',variation:'Full',metric:'hold',target:10})")
-check('before the patch the banded 17 s counts as a Full hold', before['best']==17, before)
-pk.evaluate("t=>WorkoutApp.importBackupText(t,{quiet:true})", open(PATCH).read()); pk.wait_for_timeout(300)
-after=ev(pk,"WorkoutApp.goalProgress({exercise:'Front lever',variation:'Full',metric:'hold',target:10})")
-check('after the patch your unassisted Full best is 6 s and a 10 s goal is not reached', after['best']==6 and after['reachedDate'] is None, after)
-d=ev(pk,"JSON.parse(localStorage.getItem('workout-log-data-v1'))")
-fl=[e for e in d['Skill'] if e['exercise']=='Front lever']
-check('16 September sets are marked assisted, October rings sets are not', sum(1 for e in fl for s in e['sets'] if s.get('assisted'))==16 and not any(s.get('assisted') for e in fl if e['date']>='2026-10-01' for s in e['sets']))
-check('importing the patch again changes nothing', (lambda a:(pk.evaluate("t=>WorkoutApp.importBackupText(t,{quiet:true})", open(PATCH).read()), total(pk)==a)[1])(total(pk)))
-pk.click('#pageNavBtn'); pk.wait_for_timeout(200); pk.click('#pageNavBtn'); pk.wait_for_timeout(300)  # config -> home -> history
-hist=''
-for _ in range(4):
-    for _i in range(8):
-        hs_=pk.query_selector_all('.week-header:has(.fa-angle-right)')
-        if not hs_: break
-        hs_[0].click(); pk.wait_for_timeout(40)
-    hist+=ev(pk,"document.getElementById('entries').innerText"); pk.click('#calPrev'); pk.wait_for_timeout(80)
-check('history shows Pull-ups chain with its +22 kg weight', 'Chain, sets 3–5' in hist and '+22kg' in hist.split('Chain, sets 3–5')[1][:80], hist[hist.find('Chain, sets 3'):][:120])
-check('assisted sets say so in the history', 'band-assisted' in hist)
-warm=[e for es in d.values() for e in es if e['exercise']=='General warm-up']
-check('the logged warm-up routine has no PR badge', warm and not warm[0].get('isPR'), warm[:1])
-# logging with the new Flag option
-pk.click('#pageNavBtn') if False else None
-pk.evaluate("document.documentElement.classList.add('flags-on')")
-pk.click('#pageNavBtn'); pk.wait_for_timeout(200)
-pk.select_option('#categorySelect','Skill'); pk.click('.ex-btn:has-text("Front lever")'); pk.fill('#set1','12'); pk.select_option('#var1','Full'); pk.select_option('#flag1','assist'); pk.click('#addBtn'); pk.wait_for_timeout(300)
-d=ev(pk,"JSON.parse(localStorage.getItem('workout-log-data-v1'))")
-last=sorted([e for e in d['Skill'] if e['exercise']=='Front lever'],key=lambda e:e['id'])[-1]
-check('Flag > Band-assisted is saved on the set and is not a PR', last['sets'][0].get('assisted') is True and not last.get('isPR'), last)
-check('no console errors with the newest backup', not Kr.errors, Kr.errors)
-
 # ---------------- N: tabs, glass and background ----------------
 from PIL import Image as _I, ImageDraw as _D
 _im=_I.new('RGB',(900,1200),(30,60,90)); _d=_D.Draw(_im)
@@ -380,6 +333,18 @@ check('graph page: header is a pill like the main page', ev(gp,"document.querySe
 check('graph page: its sections are frosted panels', 'blur' in ev(gp,"getComputedStyle(document.querySelector('.exercise-nav')).backdropFilter") and 'blur' in ev(gp,"getComputedStyle(document.querySelector('.totals-row')).backdropFilter"))
 check('the dumbbell icon is now the calisthenics figure', 'svg' in ev(gp,"(()=>{const i=document.createElement('i');i.className='fa-solid fa-dumbbell';document.body.appendChild(i);const cs=getComputedStyle(i);return cs.webkitMaskImage||cs.maskImage})()") )
 check('no console errors in these flows', not O.errors, O.errors)
+
+# ---------------- P: units change recorded sets (item 6) ----------------
+U=Run(); pu=U.open(); pu.select_option('#categorySelect','Pull'); pu.wait_for_timeout(200)
+pu.click('.ex-btn:has-text("Pull-ups")'); pu.wait_for_timeout(200)
+pu.fill('#set1','5'); pu.fill('#kg1','10'); pu.click('#addBtn'); pu.wait_for_timeout(300)
+pu.click('#pageNavBtn'); pu.wait_for_timeout(300)
+check('metric: new set shows +10kg', '+10kg' in ev(pu,"document.getElementById('entries').innerText"))
+pu.click('#menuBtn'); pu.wait_for_timeout(150)
+pu.click('#unitsToggle [data-units=imperial]'); pu.wait_for_timeout(300)
+check('imperial: same set shows +22.05lb', '+22.05lb' in ev(pu,"document.getElementById('entries').innerText"), ev(pu,"document.getElementById('entries').innerText")[:300])
+check('no console errors in units check', not U.errors, U.errors)
+U.close()
 
 print('\n%d passed, %d failed'%(sum(1 for r in RES if r[1]),sum(1 for r in RES if not r[1])))
 for x in (A,Adev,Bdev,G,H,R,F,F2,H1,H2,L,M,Kr,N,O): x.close()

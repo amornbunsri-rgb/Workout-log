@@ -239,7 +239,7 @@
   .set-col .set-field label { display: none; }
   .set-col.first-visible .set-field label { display: block; } /* labels only above the first visible set */
   .set-col input, #distanceRow input {
-    text-align: center; padding: 0 2px; font-size: 18px; height: 70px; box-sizing: border-box;
+    text-align: center; padding: 0 2px; font-size: 22px; height: 70px; box-sizing: border-box;
     background: none; border: none; border-bottom: 1px solid var(--border-strong); border-radius: 0; width: 100%;
   }
   .set-col input:focus, #distanceRow input:focus { outline: none; border-bottom-color: var(--accent); }
