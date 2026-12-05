@@ -39,8 +39,8 @@
   const EX_COLOR_PALETTE = ["#4B0F45", "#FFEEE4", "#E1D571", "#E4599C", "#FE9214", "#6FE3CC", "#185D7A", "#C8DB2A", "#EF4687", "#F8CF9B"];
   const PER_LEG_EXERCISES = ["tucked lever"];
   const MIN_SETS = 1;
-  const MAX_SETS = 40;
-  const DEFAULT_NUM_SETS = 4; // every exercise starts with one set; Add set / Remove set only change the current screen
+  const MAX_SETS = 20;
+  const DEFAULT_NUM_SETS = 1; // every exercise starts with one set; Add set / Remove set only change the current screen
 
   const DATA_KEY = "workout-log-data-v1";
   const LISTS_KEY = "workout-log-lists-v3";
@@ -151,7 +151,6 @@
       renderUnitsToggle();
       renderModifiers();
       renderBodyweightList(); // weigh-in list + its input placeholder show the unit
-      renderEntries(); renderCalendar(); updateExercisePicker();
     };
   });
   renderUnitsToggle();
@@ -465,7 +464,7 @@
   // Exercises picked for the running superset (shown accented). Adding more than one records all of them at once.
   let supersetMembers = new Set();
   function supersetMemberNames() {
-    return activeSuperset ? sortedExerciseList().map(p => p.exObj.name).filter(n => supersetMembers.has(n)) : [];
+    return activeSuperset ? Array.from(supersetMembers).filter(n => !!findExerciseOwner(n)) : [];
   }
   function updateSupersetUI() {
     if (!activeSuperset) supersetMembers.clear();
@@ -521,11 +520,8 @@
     return isDistanceCategoryName(exerciseCategoryFor(name)) || DISTANCE_CATEGORY_PATTERN.test(name || '');
   }
   function findActiveExerciseObj(name) {
-    if (activeBlock) {
-      const owner = findExerciseOwner(name);
-      return owner ? owner.exObj : null;
-    }
-    return (exerciseLists[active] || []).find(e => e.name === name) || null;
+    const owner = findExerciseOwner(name);
+    return owner ? owner.exObj : null;
   }
   function isIsometricExercise(name) {
     const obj = findActiveExerciseObj(name);
@@ -802,7 +798,7 @@
 
   // ---- Attempts (quick hold tries for isometric skills — a separate, lighter log than a working set) ----
   let holdMode = 'sets'; // 'sets' | 'attempts' — only meaningful for isometric exercises
-  const DEFAULT_NUM_ATTEMPTS = 4;
+  const DEFAULT_NUM_ATTEMPTS = 3;
   let numAttempts = DEFAULT_NUM_ATTEMPTS;
   let attemptsScrollOffset = 0;
   function buildAttemptsGrid() {
@@ -869,7 +865,7 @@
   function resetLogInputs(opts) {
     opts = opts || {};
     clearSetInputs();
-    numSets = DEFAULT_NUM_SETS;
+    numSets = 1;
     setsScrollOffset = 0;
     buildSetsGrid();
     clearAttemptInputs();
@@ -1025,8 +1021,6 @@
   // Some variations are one-sided even when the exercise is not (Archer, Typewriter, one-arm): their sets take left/right values.
   function isOneSidedVariation(name, variation) {
     if (!variation) return false;
-    const own = findExerciseOwner(name);
-    if (own && (own.exObj.oneSidedVariations || []).includes(variation)) return true;
     const lib = window.WorkoutLibrary && window.WorkoutLibrary.get();
     const hit = lib && Array.isArray(lib.variations) ? lib.variations.find(v => exKey(v.exercise) === exKey(name)) : null;
     return !!(hit && Array.isArray(hit.oneSided) && hit.oneSided.includes(variation));
@@ -1320,9 +1314,9 @@
     sel.value = activeBlock ? '' : active;
     sel.onchange = () => {
       if (!sel.value) return;
-      const prev = selectedExercise; switchExerciseInputs(prev, ''); selectedExercise = '';
+      snapshotDraft(selectedExercise);
       active = sel.value; activeBlock = null;
-      renderBlockSelect(); updateExercisePicker(); renderModifiers(); render();
+      renderBlockSelect(); updateExercisePicker(); render();
     };
   }
 
@@ -2556,7 +2550,7 @@
     addGroup('Blocks', visible.filter(n => !planBlocks.includes(n)));
     addGroup('Plans', visible.filter(n => planBlocks.includes(n)));
     sel.value = activeBlock || '';
-    sel.onchange = () => { const prev = selectedExercise; switchExerciseInputs(prev, ''); activeBlock = sel.value || null; selectedExercise = ''; updateExercisePicker(); renderModifiers(); render(); };
+    sel.onchange = () => { snapshotDraft(selectedExercise); activeBlock = sel.value || null; updateExercisePicker(); render(); };
   }
 
   let blockListSort = 'added';
@@ -2891,7 +2885,6 @@
       out.push({
         category: cat, name: e.name, color: e.color || getCategoryColor(cat), isometric: !!e.isometric, unilateral: !!e.unilateral,
         custom: Array.isArray(e.variations) && e.variations.length ? e.variations.slice() : null,
-        oneSided: e.oneSidedVariations || [],
         effective: exerciseVariations(e.name),
         entries: (data[cat] || []).filter(x => sameExName(x.exercise, e.name)).length
       });
@@ -2910,13 +2903,11 @@
     });
     return out;
   }
-  function setCustomVariations(cat, name, list, oneSided) {
+  function setCustomVariations(cat, name, list) {
     const ex = (exerciseLists[cat] || []).find(e => e.name === name);
     if (!ex) return false;
     const clean = Array.from(new Set((list || []).map(v => String(v).trim()).filter(Boolean)));
     if (clean.length) ex.variations = clean; else delete ex.variations;
-    const uni = (oneSided || []).filter(v => clean.includes(v));
-    if (uni.length) ex.oneSidedVariations = uni; else delete ex.oneSidedVariations;
     saveLists();
     updateMetricsSection(currentExerciseName());
     return true;
