@@ -455,5 +455,6 @@
     if (App.fillPatterns) App.fillPatterns();
     if ((App.skillLineNames && App.skillLineNames().length) || mine.length) state.tab = 'mine';
     notify(); renderAll();
+    if (lib && App.maybeRecalcPRs) App.maybeRecalcPRs();
   });
 })();

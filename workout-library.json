@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-10-19",
+ "updated": "2026-10-23",
  "meta": {
   "levels": [
    {
@@ -3376,6 +3376,18 @@
     "Supine Barbell Planche"
    ],
    "pattern": "hpush"
+  },
+  {
+   "name": "Lever raise",
+   "category": "Skill",
+   "isometric": false,
+   "unilateral": false,
+   "aliases": [
+    "Lever Raises",
+    "Front Lever Raises",
+    "Front lever raises"
+   ],
+   "pattern": "hpull"
   }
  ],
  "variations": [
@@ -4135,7 +4147,8 @@
   },
   {
    "name": "Handstand hold",
-   "exercise": "Handstand"
+   "exercise": "Handstand",
+   "variation": "Freestanding"
   },
   {
    "name": "Pistol",
@@ -4265,6 +4278,14 @@
    "name": "Supine Barbell Planche",
    "exercise": "Supine planche",
    "variation": "Barbell"
+  },
+  {
+   "name": "Lever Raises",
+   "exercise": "Lever raise"
+  },
+  {
+   "name": "Front Lever Raises",
+   "exercise": "Lever raise"
   }
  ]
 }

@@ -74,6 +74,16 @@
           '<button type="button" class="text-btn hidden" id="pfAvatarRemove">Remove picture</button>' +
         '</div>' +
       '</div>' +
+      '<div class="module" id="pfLook">' +
+        '<div class="section-label-row"><div class="section-label">Look</div></div>' +
+        '<label class="lib-opt" style="margin:0 2px 10px;"><input type="checkbox" id="lkGlass" /> Glass design: frosted, see-through panels</label>' +
+        '<div class="lk-label">Background</div>' +
+        '<div class="lk-grid" id="lkGrid"></div>' +
+        '<div class="profile-sync-actions" style="margin-top:8px;"><button type="button" class="text-btn" id="lkPick"><i class="fa-solid fa-image" aria-hidden="true"></i> Choose a picture</button><button type="button" class="text-btn hidden" id="lkRemove">Remove picture</button></div>' +
+        '<div class="lk-sliders"><label>Blur <input type="range" id="lkBlur" min="0" max="30" step="1" aria-label="Blur" /></label><label>Dim <input type="range" id="lkDim" min="0" max="80" step="1" aria-label="Dim the background" /></label></div>' +
+        '<div class="empty" id="lkStatus" style="padding:6px 0 0;">The background stays on this device. Dim it if text is hard to read.</div>' +
+        '<input type="file" id="lkFile" accept="image/*" class="hidden" />' +
+      '</div>' +
       '<div id="pfBodyweightSlot"></div>' +
       '<div class="module">' +
         '<div class="section-label-row"><div class="section-label">Measurements</div></div>' +
@@ -194,6 +204,41 @@
   };
   $('pfName').value = state.name;
   $('pfName').oninput = function () { state.name = this.value.trim(); save(); openBtn.setAttribute('aria-label', state.name ? 'Profile: ' + state.name : 'Profile'); };
+
+  // ---------------- look: glass and background ----------------
+  var Look = window.WorkoutShared.look;
+  function renderLook() {
+    var s = Look.get(), img = Look.image(), grid = $('lkGrid');
+    $('lkGlass').checked = !!s.glass;
+    $('lkBlur').value = s.blur; $('lkDim').value = Math.round(s.dim * 100);
+    $('lkRemove').classList.toggle('hidden', !img);
+    $('lkPick').lastChild.textContent = img ? ' Change picture' : ' Choose a picture';
+    var tiles = Look.PRESETS.map(function (p) {
+      return '<button type="button" class="lk-tile lk-' + p.id + (s.bg === p.id ? ' on' : '') + '" data-bg="' + p.id + '" aria-pressed="' + (s.bg === p.id) + '"' + (p.css ? ' style="background:' + esc(p.css) + '"' : '') + '><span>' + esc(p.name) + '</span></button>';
+    });
+    if (img) tiles.splice(tiles.length - 1, 0, '<button type="button" class="lk-tile' + (s.bg === 'image' ? ' on' : '') + '" data-bg="image" aria-pressed="' + (s.bg === 'image') + '" style="background-image:url(\'' + img + '\')"><span>Your picture</span></button>');
+    grid.innerHTML = tiles.join('');
+  }
+  $('lkGrid').onclick = function (e) { var b = e.target.closest('[data-bg]'); if (!b) return; Look.set({ bg: b.dataset.bg }); renderLook(); };
+  $('lkGlass').onchange = function () { Look.set({ glass: this.checked }); };
+  $('lkBlur').oninput = function () { Look.set({ blur: +this.value }); };
+  $('lkDim').oninput = function () { Look.set({ dim: +this.value / 100 }); };
+  $('lkPick').onclick = function () { $('lkFile').click(); };
+  $('lkFile').onchange = function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    $('lkStatus').textContent = 'Preparing the picture…';
+    toJpeg(f, 1280, false, 0.72).then(blobToDataUrl).then(function (u) {
+      return u.length > 900000 ? toJpeg(f, 1000, false, 0.55).then(blobToDataUrl) : u;
+    }).then(function (u) {
+      try { Look.setImage(u); } catch (e) { throw new Error('That picture is too big to store on this device. Try a smaller one.'); }
+      var wasImage = Look.get().bg === 'image';
+      Look.set(wasImage ? { bg: 'image' } : { bg: 'image', blur: 6, dim: 0.25 });
+      renderLook(); $('lkStatus').textContent = 'Background set. Use Blur and Dim to keep the text readable.';
+    })['catch'](function (e) { $('lkStatus').textContent = (e && e.message) || 'Could not use that picture'; $('lkStatus').classList.add('error'); });
+  };
+  $('lkRemove').onclick = function () { Look.clearImage(); Look.set({ bg: 'glow', blur: 0, dim: 0.15 }); renderLook(); $('lkStatus').textContent = 'Picture removed.'; };
+  renderLook();
 
   // ---------------- progress photos ----------------
   var photos = [];                                  // sorted oldest -> newest, each {id,date,blob}

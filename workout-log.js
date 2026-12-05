@@ -703,7 +703,7 @@
           <select id="equip${i}" class="equip-select" required aria-label="Equipment for set ${i}"></select>
         </div></div><div class="set-row set-row-flags">
           <div class="set-field"><select id="rpe${i}" class="equip-select" required aria-label="RPE for set ${i}"><option value="">RPE</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div>
-          <div class="set-field"><select id="flag${i}" class="equip-select" required aria-label="Flag for set ${i}"><option value="">Flag</option><option value="broke">Form broke</option><option value="pain">Pain</option><option value="both">Pain + form broke</option></select></div>
+          <div class="set-field"><select id="flag${i}" class="equip-select" required aria-label="Flag for set ${i}"><option value="">Flag</option><option value="broke">Form broke</option><option value="pain">Pain</option><option value="both">Pain + form broke</option><option value="assist">Band-assisted</option></select></div>
         </div></div>`;
       setsGrid.appendChild(col);
       // a set that didn't exist before (Add set) starts with the previous set's equipment
@@ -1141,7 +1141,7 @@
     lists: [LISTS_KEY, ...LEGACY_LISTS_KEYS, EQUIPMENT_KEY, REMOVEDEX_KEY, 'workout-log-premerge-v1'],
     blocks: [BLOCKS_KEY],
     layout: [LAYOUT_KEY],
-    appearance: [NUMSETS_KEY, THEME_KEY, MODE_KEY, Shared.ui.KEY],
+    appearance: [NUMSETS_KEY, THEME_KEY, MODE_KEY, Shared.ui.KEY, Shared.look.KEY, Shared.look.IMG_KEY],
     profile: [BODYWEIGHT_KEY, 'workout-log-measurements-v1', 'workout-log-goals-v1'],
     plans: [SKILLS_KEY, 'workout-log-myprogram-v1', PLANMETA_KEY, PLANPROG_KEY, 'workout-log-plan-options-v1', 'workout-log-custom-routines-v1']
   };
@@ -2865,7 +2865,7 @@
     if (!data[cat]) data[cat] = [];
     data[cat].push({
       id: Date.now().toString(), updatedAt: Date.now(), date: dateInput.value || skillToday(), exercise: ref.name,
-      isometric: true, unilateral: false, notes: notes || '', supersetId: null,
+      isometric: true, unilateral: false, routine: true, notes: notes || '', supersetId: null,
       sets: [{ reps: Math.max(1, Math.round(seconds)), eccentric: null, kg: null, angle: null, equipment: null, variation: null }],
       attempts: [], distance: null, isPR: false
     });
@@ -2975,6 +2975,8 @@
     moved.forEach(e => {
       e.exercise = tgtObj.name; e.isometric = !!tgtObj.isometric; e.unilateral = !!tgtObj.unilateral;
       e.updatedAt = Date.now(); // so other devices pick up the merge
+      // quick hold attempts cannot carry a variation, so when one is given they become sets under it (same seconds, now counted for that variation)
+      if (variation && !(e.sets && e.sets.length) && Array.isArray(e.attempts) && e.attempts.length) { e.sets = e.attempts.map(a => ({ reps: Number(a), variation })); e.attempts = []; }
       if (variation && e.distance != null && !(e.sets && e.sets.length) && !e.variation) e.variation = variation; // runs have no sets, so the variation sits on the entry
       (e.sets || []).forEach(s => {
         if (!s || typeof s !== 'object') return;
@@ -3737,6 +3739,7 @@
     if (r && r.value) o.rpe = Number(r.value);
     if (f && (f.value === 'pain' || f.value === 'both')) o.pain = true;
     if (f && (f.value === 'broke' || f.value === 'both')) o.formBroke = true;
+    if (f && f.value === 'assist') o.assisted = true;
     const c = document.getElementById('chain' + i);
     if (c && c.value === '1') o.chain = true; // continuous with the previous set
     return o;
@@ -3901,10 +3904,11 @@
       if (entry.isometric && entry.sets.length > 3 && !entry.sets.some(s => s && s.chain)) {
         // several quick hold attempts — summarize on one line instead of a pill per attempt
         const holds = entry.sets.map(Shared.setReps);
-        const best = Math.max(...holds);
+        const best = Math.max(0, ...entry.sets.map(Shared.cleanReps)); // unassisted, form held
+        const assistedN = entry.sets.filter(Shared.isAssisted).length;
         const summary = document.createElement('span');
         summary.className = 'set-pill attempts-summary';
-        summary.textContent = `${holds.length} attempts: ${holds.join('s, ')}s · best ${best}s`;
+        summary.textContent = `${holds.length} attempts: ${holds.join('s, ')}s` + (best ? ` · best ${best}s` : '') + (assistedN ? ` · ${assistedN === holds.length ? 'all' : assistedN} band-assisted` : '');
         setsRow.appendChild(summary);
       } else {
         entry.sets.forEach((s, i) => {
@@ -3915,7 +3919,7 @@
             const seg = entry.sets.slice(i, end + 1);
             const cp = document.createElement('span');
             cp.className = 'set-pill';
-            const parts = seg.map(x => (setVar(x) || 'standard') + ' ' + (x.left !== undefined ? x.left + '/' + x.right : x.reps) + unit);
+            const parts = seg.map(x => (setVar(x) || 'standard') + ' ' + (x.left !== undefined ? x.left + '/' + x.right : x.reps) + unit + (x.kg != null && x.kg !== '' && Number(x.kg) !== 0 ? ' ' + formatLoadKg(x.kg) : '') + (x.assisted ? ' (assisted)' : ''));
             const total = entry.isometric ? ' · total ' + seg.reduce((a, x) => a + Shared.setReps(x), 0) + 's' : '';
             cp.innerHTML = '<i class="fa-solid fa-link" aria-hidden="true"></i> ';
             cp.appendChild(document.createTextNode(`Chain, sets ${i + 1}–${end + 1}: ${parts.join(' → ')}${total}`));
@@ -3929,7 +3933,7 @@
           const angle = (s && typeof s === 'object') ? s.angle : null;
           const equip = (s && typeof s === 'object') ? s.equipment : null;
           const variation = setVar(s);
-          const flagTxt = (s && typeof s === 'object') ? (s.rpe ? ` · RPE ${s.rpe}` : '') + (s.pain ? ' · pain' : '') + (s.formBroke ? ' · form broke' : '') : '';
+          const flagTxt = (s && typeof s === 'object') ? (s.rpe ? ` · RPE ${s.rpe}` : '') + (s.pain ? ' · pain' : '') + (s.formBroke ? ' · form broke' : '') + (s.assisted ? ' · band-assisted' : '') : '';
           const extras = `${ecc ? ` (ecc ${ecc}s)` : ''}${kg ? ` @ ${formatLoadKg(kg)}` : ''}${angle ? ` [${angle}]` : ''}${variation ? ` · ${variation}` : ''}${equip ? ` · ${equip}` : ''}${flagTxt}`;
           if (s && typeof s === 'object' && s.left !== undefined) {
             pill.textContent = `Set ${i + 1}: L ${s.left}${unit} / R ${s.right}${unit}${s.left !== s.right ? ` (Δ${Math.abs((Number(s.left) || 0) - (Number(s.right) || 0))})` : ''}${extras}`;
@@ -4244,7 +4248,7 @@
       return `<option value="">${blank}</option>` + all.map(v => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
     };
     const rpeOpts = cur => '<option value="">RPE</option>' + [5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${Number(cur) === n ? ' selected' : ''}>${n}</option>`).join('');
-    const flagOpts = st => { const v = st.pain && st.formBroke ? 'both' : st.pain ? 'pain' : st.formBroke ? 'broke' : ''; return [['', 'Flag'], ['broke', 'Form broke'], ['pain', 'Pain'], ['both', 'Pain + form broke']].map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join(''); };
+    const flagOpts = st => { const v = st.assisted ? 'assist' : st.pain && st.formBroke ? 'both' : st.pain ? 'pain' : st.formBroke ? 'broke' : ''; return [['', 'Flag'], ['broke', 'Form broke'], ['pain', 'Pain'], ['both', 'Pain + form broke'], ['assist', 'Band-assisted']].map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join(''); };
     const setRow = (s, i) => {
       s = (s && typeof s === 'object') ? s : { reps: s };
       const uni = s.left !== undefined;
@@ -4289,7 +4293,7 @@
         st.equipment = f('equip');
         st.rpe = f('rpe') ? Number(f('rpe')) : undefined;
         { const cb = row.querySelector('.ee-chain'); if (cb && cb.classList.contains('on')) st.chain = true; }
-        const fv2 = f('flag'); st.pain = fv2 === 'pain' || fv2 === 'both'; st.formBroke = fv2 === 'broke' || fv2 === 'both';
+        const fv2 = f('flag'); st.pain = fv2 === 'pain' || fv2 === 'both'; st.formBroke = fv2 === 'broke' || fv2 === 'both'; if (fv2 === 'assist') st.assisted = true;
         const tmp = document.createElement('div');
         tmp.innerHTML = setRow(st, Array.prototype.indexOf.call(setsBox.children, row));
         setsBox.replaceChild(tmp.firstElementChild, row);
@@ -4330,7 +4334,7 @@
           st.kg = f('kg') === '' ? null : kgFromInput(f('kg'));
           st.angle = old.angle || null;
           if (f('rpe')) st.rpe = Number(f('rpe'));
-          const fv = f('flag'); if (fv === 'pain' || fv === 'both') st.pain = true; if (fv === 'broke' || fv === 'both') st.formBroke = true;
+          const fv = f('flag'); if (fv === 'pain' || fv === 'both') st.pain = true; if (fv === 'broke' || fv === 'both') st.formBroke = true; if (fv === 'assist') st.assisted = true;
           { const cb = row.querySelector('.ee-chain'); if (i > 0 && cb && cb.classList.contains('on')) st.chain = true; }
           st.equipment = f('equip') || null;
           st.variation = row.querySelector('[data-f="var"]') ? (f('var') || null) : (old.variation || null);
@@ -4434,10 +4438,13 @@
     return prHits;
   }
   // Re-judges the PR badge of every entry (or of one exercise) against only what was logged before it.
+  // a logged guided routine (warm-up or stretch) is not a performance, so it never gets a PR badge
+  function isRoutineEntry(e) { return !!(e && (e.routine || /^Guided routine,/.test(e.notes || ''))); }
   function recalcPRs(onlyName) {
     let changed = 0;
     categories.forEach(cat => (data[cat] || []).forEach(e => {
       if (onlyName && e.exercise !== onlyName) return;
+      if (isRoutineEntry(e)) { if (e.isPR) { e.isPR = false; changed++; } delete e.prTypes; return; }
       const key = entryKey(e);
       let hits = [];
       if (e.distance != null && e.distance !== '') hits = distancePRHits(e, computeExerciseBests(e.exercise, exerciseVariations(e.exercise).length ? (e.variation || '') : undefined, key));
@@ -4635,7 +4642,7 @@
             row.push(s.equipment || '');
             row.push(s.variation || '');
             row.push(s.rpe || '');
-            row.push([s.pain ? 'pain' : '', s.formBroke ? 'form broke' : ''].filter(Boolean).join(' + '));
+            row.push([s.pain ? 'pain' : '', s.formBroke ? 'form broke' : '', s.assisted ? 'band-assisted' : ''].filter(Boolean).join(' + '));
             row.push(s.chain ? 'yes' : '');
           } else {
             row.push(s !== undefined ? s : '');
@@ -4721,6 +4728,13 @@
     addSkillTemplates: (t) => addSkillTemplates(t),
     ensureExercises: (items) => ensureExercises(items),
     exerciseVariations: (name) => exerciseVariations(name),
+    // PR rules changed (routines, band-assisted sets): re-judge every badge once
+    maybeRecalcPRs: () => {
+      const K = 'workout-log-prcalc-v1';
+      try { if (localStorage.getItem(K) === '2') return; } catch (e) { return; }
+      recalcPRs(); lsSet(K, '2');
+      renderEntries(); renderCalendar(); renderModifiers();
+    },
     // best so far for a measurable goal: link = { exercise, variation ('' = any, '__none__' = standard), metric: hold | reps | weight, target }
     goalProgress: (link) => {
       const v = link.variation || '', rows = [];
@@ -4919,7 +4933,7 @@
         }
         // deletions travel with the backup: an entry deleted on another device is removed here too
         if (parsed.deleted && typeof parsed.deleted === 'object') Object.keys(parsed.deleted).forEach(id => { if (!deletedEntries[id]) deletedEntries[id] = parsed.deleted[id]; });
-        const where = {};
+        const where = {}, touched = new Set(); // names of entries replaced or moved by newer copies: their PR badges are re-judged
         categories.forEach(c => (data[c] || []).forEach(en => { where[en.id] = c; }));
         // an entry moved to another category on the other device (merge, tidy categories) moves here too, if that copy is newer
         categories.forEach(c => {
@@ -4930,7 +4944,7 @@
             if (from === undefined || from === c) return;
             const cur = (data[from] || []).find(x => x.id === en.id);
             if ((en.updatedAt || 0) > ((cur || {}).updatedAt || 0)) {
-              data[from] = data[from].filter(x => x.id !== en.id);
+              data[from] = data[from].filter(x => x.id !== en.id); touched.add(en.exercise);
               (data[c] = data[c] || []).push(en);
               where[en.id] = c;
             }
@@ -4944,12 +4958,13 @@
               if (where[en.id] === undefined) { merged.push(en); where[en.id] = c; }
               else if (where[en.id] === c && (en.updatedAt || 0) > ((merged.find(x => x.id === en.id) || {}).updatedAt || 0)) {
                 const i = merged.findIndex(x => x.id === en.id);
-                if (i >= 0) merged[i] = en; // the copy edited more recently wins
+                if (i >= 0) { merged[i] = en; touched.add(en.exercise); } // the copy edited more recently wins
               }
             });
           }
           data[c] = merged;
         });
+        touched.forEach(n => recalcPRs(n));
         // exercises removed elsewhere that no longer have any entries here disappear too
         categories.forEach(c => { exerciseLists[c] = (exerciseLists[c] || []).filter(ex => !exRemovedAfter(ex) || categories.some(cc => (data[cc] || []).some(en => en.exercise === ex.name))); });
         saveLists();

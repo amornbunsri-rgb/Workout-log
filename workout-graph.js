@@ -251,7 +251,7 @@
       const o = byDate[e.date] || (byDate[e.date] = { main: 0, e1: null });
       (e.sets || []).forEach(s => {
         if (!s || typeof s !== 'object' || s.formBroke) return; // sloppy sets do not count
-        const v = Shared.setReps(s);
+        const v = Shared.cleanReps(s);
         if (v > o.main) o.main = v;
         if (!isometric && Number(s.kg) > 0) {
           const bw = bodyweightOn(e.date);
@@ -821,7 +821,7 @@
           const kg = (s.kg != null && s.kg !== '' && Number(s.kg) !== 0) ? ' @' + (Number(s.kg) > 0 ? '+' : 'banded ') + round2(kgToDisplay(Number(s.kg))) + weightUnitLabel() : '';
           const ecc = s.eccentric != null ? ' · ecc ' + s.eccentric + 's' : '';
           const val = typeof s.reps === 'number' ? s.reps + unit : (s.left || 0) + '/' + (s.right || 0) + unit + ((s.left || 0) !== (s.right || 0) ? ' (Δ' + Math.abs((s.left || 0) - (s.right || 0)) + ')' : '');
-          return `<span class="set-chip">Set ${idx + 1}: ${escapeHtml(val)}${kg}${ecc}${escapeHtml((s.variation ? ' · ' + s.variation : '') + (s.equipment ? ' · ' + s.equipment : '') + (s.rpe ? ' · RPE ' + s.rpe : '') + (s.pain ? ' · pain' : '') + (s.formBroke ? ' · form broke' : '') + (s.chain ? ' · chained' : ''))}</span>`;
+          return `<span class="set-chip">Set ${idx + 1}: ${escapeHtml(val)}${kg}${ecc}${escapeHtml((s.variation ? ' · ' + s.variation : '') + (s.equipment ? ' · ' + s.equipment : '') + (s.rpe ? ' · RPE ' + s.rpe : '') + (s.pain ? ' · pain' : '') + (s.formBroke ? ' · form broke' : '') + (s.assisted ? ' · band-assisted' : '') + (s.chain ? ' · chained' : ''))}</span>`;
         }).join('') || '<span class="set-chip">No sets logged</span>';
       }
       row.innerHTML = `
@@ -1039,9 +1039,9 @@
   // sets flagged "form broke" are counted in totals and set charts but never in bests or trends: say so instead of leaving it to guesswork
   function renderFormNote(el, entries) {
     if (!el) return;
-    const n = entries.reduce((a, e) => a + (e.sets || []).filter(s => s && s.formBroke).length, 0);
+    const n = entries.reduce((a, e) => a + (e.sets || []).filter(s => s && (s.formBroke || Shared.isAssisted(s))).length, 0);
     el.classList.toggle('hidden', !n);
-    el.textContent = n ? n + (n === 1 ? ' set was' : ' sets were') + ' flagged "form broke": counted in the totals and the set charts, left out of bests and trends.' : '';
+    el.textContent = n ? n + (n === 1 ? ' set was' : ' sets were') + ' flagged "form broke" or band-assisted: counted in the totals and the set charts, left out of bests and trends.' : '';
   }
   function renderAll() {
     if (!selectedExercise) return;

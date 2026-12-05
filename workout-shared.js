@@ -12,16 +12,16 @@
   // Colour themes: accent plus a soft tint and border for light mode. "dark" is the lighter accent used in dark mode.
   var THEME_KEY = 'workout-log-theme-v1';
   var THEMES = [
-    { name: "Terracotta", accent: "#b5502f", bg: "#fbe9e2", border: "#e0a68e" },
+    { name: "Terracotta", accent: "#b5502f", bg: "#fbe9e2", border: "#e0a68e", dark: "#d9724f" },
     { name: "Fresh Meadow", accent: "#1f9a45", bg: "#d8f2cd", border: "#a1d5b1", dark: "#5ddc7b" },
     { name: "Alpine Lake", accent: "#1976d2", bg: "#d0e6ff", border: "#9ec5ec", dark: "#5aa9ff" },
-    { name: "Plum", accent: "#8a4fb5", bg: "#f1e6fb", border: "#cfa8e8" },
-    { name: "Sunrise Canyon", accent: "#e8590c", bg: "#ffddc2", border: "#f5b999", dark: "#ff9a50" },
-    { name: "Slate", accent: "#4a5568", bg: "#e8eaed", border: "#b0b8c4" },
+    { name: "Magenta Night", accent: "#be2b65", bg: "#f8e2eb", border: "#e1a3bb", dark: "#fd558a" },
+    { name: "Sunrise Canyon", accent: "#e8590c", bg: "#ffe9d9", border: "#f5b999", dark: "#ff9a50" },
+    { name: "Midnight", accent: "#2b3563", bg: "#e6e9f4", border: "#aeb5d5", dark: "#9fb0ff" },
     { name: "Spring Blossom", accent: "#e0426f", bg: "#fddbe6", border: "#f2b0c3", dark: "#ff7aa0" },
-    { name: "Tropical Lagoon", accent: "#009688", bg: "#c6f0ea", border: "#94d3cd", dark: "#2dd4bf" },
-    { name: "Indigo", accent: "#4a4fb5", bg: "#e9e9fb", border: "#b3b5e8" },
-    { name: "Olive", accent: "#6b7a2f", bg: "#eef2df", border: "#c3d19a" }
+    { name: "Deep Ocean", accent: "#016893", bg: "#dcf4fe", border: "#92d6f2", dark: "#00aee9" },
+    { name: "Periwinkle", accent: "#5061c3", bg: "#e4e7f6", border: "#aab1da", dark: "#5c9cfe" },
+    { name: "Amber Pop", accent: "#b87200", bg: "#fef1dc", border: "#f3ce91", dark: "#ffa914" }
   ];
 
   window.WorkoutShared = {
@@ -60,7 +60,9 @@
       return window.WorkoutShared.guessStraightArm(name);
     },
     // reps/seconds of a set for bests and progression; a set flagged "form broke" does not count
-    cleanReps: function (s) { return s && s.formBroke ? 0 : window.WorkoutShared.setReps(s); },
+    // a band-assisted set (flagged, or logged with negative weight) is its own load: it never counts as an unassisted best
+    isAssisted: function (s) { return !!s && typeof s === 'object' && (s.assisted === true || Number(s.kg) < 0); },
+    cleanReps: function (s) { var S = window.WorkoutShared; return s && (s.formBroke || S.isAssisted(s)) ? 0 : S.setReps(s); },
     // weekly straight-arm holding time (last 8 weeks), plus warnings. entries: flat list; isSA(name) -> bool
     straightArmReport: function (entries, isSA, ws, todayISO) {
       var S = window.WorkoutShared;
@@ -119,6 +121,53 @@
       }
       return { KEY: KEY, get: get, set: set, details: details, collapse: collapse };
     })(),
+    // the look of both pages: glass on or off, and the background behind everything (preset gradient or your own picture)
+    look: (function () {
+      var KEY = 'workout-log-look-v1', IMG_KEY = 'workout-log-bg-image-v1';
+      var PRESETS = [
+        { id: 'glow', name: 'Theme glow', css: '' },
+        { id: 'aurora', name: 'Aurora', css: 'radial-gradient(60% 40% at 85% 12%, rgba(255,255,255,0.28), transparent 70%), linear-gradient(135deg, #00c9a7 0%, #4f46e5 55%, #c026d3 100%)' },
+        { id: 'sunset', name: 'Sunset', css: 'radial-gradient(60% 40% at 15% 10%, rgba(255,255,255,0.3), transparent 70%), linear-gradient(135deg, #ffb347 0%, #ff5f6d 50%, #845ec2 100%)' },
+        { id: 'ocean', name: 'Deep ocean', css: 'radial-gradient(60% 40% at 80% 10%, rgba(255,255,255,0.25), transparent 70%), linear-gradient(160deg, #0a3d62 0%, #0097c7 58%, #7be0e8 100%)' },
+        { id: 'neon', name: 'Neon night', css: 'radial-gradient(55% 40% at 85% 85%, rgba(253,40,107,0.55), transparent 70%), radial-gradient(50% 40% at 10% 12%, rgba(92,156,254,0.4), transparent 70%), linear-gradient(145deg, #1b2038 0%, #2d2b5c 100%)' },
+        { id: 'meadow', name: 'Meadow', css: 'radial-gradient(60% 40% at 80% 10%, rgba(255,255,255,0.28), transparent 70%), linear-gradient(150deg, #134e4a 0%, #2f9e6e 58%, #d9f99d 100%)' },
+        { id: 'graphite', name: 'Graphite', css: 'radial-gradient(60% 40% at 20% 10%, rgba(255,255,255,0.22), transparent 70%), linear-gradient(160deg, #1f2937 0%, #4b5563 60%, #9ca3af 100%)' },
+        { id: 'none', name: 'Plain', css: '' }
+      ];
+      function defaults() { return { glass: true, bg: 'glow', blur: 0, dim: 0.15 }; }
+      function read() {
+        try { var o = JSON.parse(localStorage.getItem(KEY)); return Object.assign(defaults(), o && typeof o === 'object' && !Array.isArray(o) ? o : {}); } catch (e) { return defaults(); }
+      }
+      function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+      function image() { try { return localStorage.getItem(IMG_KEY) || ''; } catch (e) { return ''; } }
+      function ensure() {
+        var el = document.getElementById('appBackdrop');
+        if (!el) { el = document.createElement('div'); el.id = 'appBackdrop'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<div class="bd-layer"></div><div class="bd-dim"></div>'; document.body.insertBefore(el, document.body.firstChild); }
+        return el;
+      }
+      function apply() {
+        var s = read(), root = document.documentElement;
+        root.classList.toggle('glass', !!s.glass);
+        if (!document.body) return s;
+        var el = ensure(), layer = el.firstChild, bg = s.bg, css = '', img = '';
+        if (bg === 'image') { img = image(); if (!img) bg = 'glow'; }
+        if (bg === 'none') { el.style.display = 'none'; return s; }
+        el.style.display = '';
+        if (bg === 'image') css = 'url("' + img + '")';
+        else { var p = PRESETS.filter(function (x) { return x.id === bg; })[0]; css = p && p.css ? p.css : ''; }
+        layer.className = 'bd-layer' + (css ? '' : ' bd-glow');
+        layer.style.backgroundImage = css;
+        el.style.setProperty('--bd-blur', (+s.blur || 0) + 'px');
+        el.style.setProperty('--bd-dim', String(+s.dim || 0));
+        return s;
+      }
+      return {
+        KEY: KEY, IMG_KEY: IMG_KEY, PRESETS: PRESETS, get: read, image: image, apply: apply,
+        set: function (patch) { var o = Object.assign(read(), patch); write(o); apply(); return o; },
+        setImage: function (dataUrl) { localStorage.setItem(IMG_KEY, dataUrl); },   // throws when the browser is out of space
+        clearImage: function () { try { localStorage.removeItem(IMG_KEY); } catch (e) { /* ignore */ } }
+      };
+    })(),
     WEEK_KEY: 'workout-log-weekstart-v1',
     // 1 = weeks start on Monday (default), 0 = Sunday; used by both pages
     loadWeekStart: function () {
@@ -143,10 +192,16 @@
       } catch (e) { /* ignore */ }
       return 0;
     },
+    // text colour for use ON an accent colour: white unless the accent is too light for it
+    onAccent: function (hex) {
+      function lum(h) { var c = [1, 3, 5].map(function (i) { var v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+      return (1.05 / (lum(hex) + 0.05)) >= 3 ? '#ffffff' : '#16140f';
+    },
     applyTheme: function (idx, mode) {
       var t = THEMES[idx] || THEMES[0], root = document.documentElement.style;
       var accent = (mode === 'dark' && t.dark) ? t.dark : t.accent;
       root.setProperty('--accent', accent);
+      root.setProperty('--on-accent', window.WorkoutShared.onAccent(accent));
       if (mode === 'dark') {
         // pastel tints read poorly on a dark surface, so use a translucent wash of the accent itself
         root.setProperty('--accent-bg', accent + '2a');
@@ -225,4 +280,6 @@
       return found ? { kg: found.kg, approx: false } : { kg: sortedLog[0].kg, approx: true };
     }
   };
+  // draw the background as soon as the page body exists
+  (function () { function go() { window.WorkoutShared.look.apply(); } if (document.body) go(); else document.addEventListener('DOMContentLoaded', go); })();
 })();

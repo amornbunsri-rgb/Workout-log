@@ -909,3 +909,140 @@ html, body { touch-action: manipulation; }
 .goal-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 6px; }
 .goal-bar span { display: block; height: 100%; background: var(--accent); }
 .goal-prog { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.35; }
+
+/* ---- text on an accent fill: white, or dark when the accent is light (set by applyTheme) ---- */
+.mode-btn.active,
+.iso-toggle.on,
+.add-inline button,
+.sort-btn.active,
+.ex-btn.ss-member,
+.add-row button,
+.cal-day.selected,
+.modal-actions button#exModalSaveBtn,
+.ready-dot,
+.text-btn-primary,
+.skill-step.done .skill-dot,
+.tools-actions .tools-primary,
+.profile-avatar-edit,
+.profile-sync-actions .primary-btn,
+.lib-tab.on,
+.lib-create .primary-btn,
+.ms-form button,
+.ach-card.earned .ach-icon,
+.lib-start-btn.primary,
+.bk-actions .primary-btn,
+.var-actions .primary-btn,
+#eeSave,
+.hold-actions .hold-primary,
+.rp-main,
+.chain-pill.on { color: var(--on-accent); }
+.ex-btn.ss-member .ex-done-ic { color: var(--on-accent); }
+
+/* ================= bottom tabs: no border, the icon is marked when hovered, pressed or current ================= */
+.header-btns .menu-btn { border: none; background: transparent; box-shadow: none; border-radius: 12px; transition: background 0.15s, color 0.15s, transform 0.1s; }
+@media (hover: hover) { .header-btns .menu-btn:hover { background: var(--accent-bg); color: var(--accent); } }
+.header-btns .menu-btn:active { background: var(--accent-bg); color: var(--accent); transform: scale(0.94); }
+.header-btns .menu-btn.on { background: var(--accent-bg); color: var(--accent); border: none; }
+.header-btns .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ================= the background behind everything (see WorkoutShared.look) ================= */
+#appBackdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#appBackdrop .bd-layer { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(var(--bd-blur, 0px)); }
+#appBackdrop .bd-layer.bd-glow {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(55% 38% at 12% 8%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
+    radial-gradient(50% 36% at 92% 32%, color-mix(in srgb, #6a8dff 34%, transparent), transparent 70%),
+    radial-gradient(60% 40% at 25% 95%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%);
+}
+#appBackdrop .bd-dim { position: absolute; inset: 0; background: var(--bg); opacity: var(--bd-dim, 0.15); }
+
+/* ================= glass design ================= */
+html.glass {
+  --surface-2: rgba(255, 255, 255, 0.56);
+  --surface-1: rgba(255, 255, 255, 0.34);
+  --border: rgba(40, 36, 28, 0.09);
+  --border-strong: rgba(40, 36, 28, 0.2);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-panel: rgba(255, 255, 255, 0.8);
+  --glass-bar: rgba(255, 255, 255, 0.5);
+  --glass-shadow: 0 8px 30px rgba(30, 40, 90, 0.12);
+  --glass-blur: blur(18px) saturate(1.5);
+}
+html.glass[data-theme="dark"] {
+  --surface-2: rgba(44, 42, 38, 0.52);
+  --surface-1: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-panel: rgba(34, 32, 29, 0.82);
+  --glass-bar: rgba(28, 26, 23, 0.55);
+  --glass-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+html.glass :is(.calendar-card, .entry, .lib-card, .chart-card, .skill-line, .skill-next-row, .modal-box, .menu-panel, .tools-win, .hold-bar, .bk-reminder, .ms-card, .ach-card, .plan-strip, .superset-card) {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
+}
+html.glass :is(.calendar-card, .lib-card, .chart-card, .skill-line, .modal-box, .menu-panel, .tools-win, .hold-bar, .bk-reminder, .ms-card, .ach-card) { border-color: var(--glass-edge); }
+html.glass :is(.entry, .skill-next-row) { border-top-color: var(--glass-edge); border-right-color: var(--glass-edge); border-bottom-color: var(--glass-edge); }
+html.glass :is(.modal-box, .menu-panel, .tools-win, .hold-bar, .bk-reminder) { background: var(--glass-panel); }
+html.glass .header-btns { background: var(--glass-bar); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); border-top: 1px solid var(--glass-edge); box-shadow: 0 -6px 24px rgba(30, 40, 90, 0.1); }
+html.glass .profile-sheet { background: transparent; }
+html.glass .profile-bar { background: var(--glass-bar); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-bottom-color: var(--glass-edge); }
+html.glass.profile-open #mainContent, html.glass.profile-open header { visibility: hidden; }
+html.glass .week-header { background: var(--surface-1); }
+
+/* ================= profile: the Look card ================= */
+.lk-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+.lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.lk-tile {
+  position: relative; height: 62px; padding: 0; border-radius: 12px; border: 2px solid transparent; cursor: pointer; overflow: hidden;
+  background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.lk-tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 6px 4px; font: 700 11px/1.1 inherit; font-family: inherit; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); }
+.lk-tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-border); }
+.lk-tile.lk-glow { background: radial-gradient(60% 70% at 15% 15%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 75%), radial-gradient(60% 70% at 90% 40%, rgba(106, 141, 255, 0.5), transparent 75%), var(--surface-2); }
+.lk-tile.lk-none { background: var(--bg); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.lk-tile.lk-none span { color: var(--text-secondary); background: none; }
+.lk-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.lk-sliders label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
+.lk-sliders input[type="range"] { width: 100%; accent-color: var(--accent); }
+#lkStatus.error { color: var(--danger); }
+
+/* sections get a frosted panel too, so text is readable on any background */
+html.glass .module:not(#module-calendar):not(#module-entries):not(#module-addButton):not(#module-skills-next):not(#module-skills-lines):not(.lib-browse):not(.lib-mine) {
+  background: var(--surface-2); border: 1px solid var(--glass-edge); border-radius: 16px; padding: 12px;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
+}
+
+/* ================= a calisthenics figure (human flag) in place of the dumbbell icon ================= */
+.fa-solid.fa-dumbbell { display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em; background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='11' y='5' width='9' height='90' rx='4.5'/%3E%3Cpath d='M20 28 L46 41 M20 63 L46 47' stroke='black' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Cpath d='M46 44 L91 44' stroke='black' stroke-width='11' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='53' cy='25' r='9.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='11' y='5' width='9' height='90' rx='4.5'/%3E%3Cpath d='M20 28 L46 41 M20 63 L46 47' stroke='black' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Cpath d='M46 44 L91 44' stroke='black' stroke-width='11' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='53' cy='25' r='9.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fa-solid.fa-dumbbell::before { content: none; }
+
+/* ================= timer and rest sliders ================= */
+.tools-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tools-sliders label, .hold-slider { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
+.tools-sliders b, .hold-slider b { color: var(--text-primary); font-size: 13px; }
+.tools-sliders input[type="range"], .hold-slider input[type="range"] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.hold-settings .hold-rest-out { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.tools-step { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
+/* ================= menus are frosted too: the blur of the bottom bar sits on its own layer, so the menu inside it can blur the page ================= */
+html.glass .header-btns { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-top-color: transparent; }
+html.glass .header-btns::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--glass-bar); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); border-top: 1px solid var(--glass-edge);
+}
+html.glass { --glass-panel: rgba(255, 255, 255, 0.7); }
+html.glass[data-theme="dark"] { --glass-panel: rgba(34, 32, 29, 0.74); }
+
+/* ================= graph page: its sections get the same frosted panels as the main page ================= */
+html.glass .exercise-nav, html.glass .graph-main > .section-label-row, html.glass .totals-row, html.glass .period-nav {
+  background: var(--surface-2); border: 1px solid var(--glass-edge); border-radius: 16px; padding: 12px;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
+}
+html.glass .graph-main > .section-label-row { margin-bottom: 14px; }
+html.glass .period-nav { width: fit-content; margin: 4px auto 14px; padding: 6px 12px; border-radius: 999px; }
+html.glass .totals-row { margin-bottom: 14px; }

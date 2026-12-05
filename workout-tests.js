@@ -20,6 +20,13 @@
   eq('form broke counts as 0', S.cleanReps({ reps: 8, formBroke: true }), 0);
   eq('form not broken counts fully', S.cleanReps({ reps: 8 }), 8);
 
+  group('Band-assisted sets');
+  eq('a flagged set is assisted', S.isAssisted({ reps: 8, assisted: true }), true);
+  eq('negative weight is assisted', S.isAssisted({ reps: 8, kg: -15 }), true);
+  eq('added weight is not assisted', S.isAssisted({ reps: 8, kg: 10 }), false);
+  eq('an assisted set never counts as a best', S.cleanReps({ reps: 17, assisted: true }), 0);
+  eq('...but its seconds are still readable', S.setReps({ reps: 17, assisted: true }), 17);
+
   group('Estimated 1RM of added weight');
   near('70 kg bodyweight, +10 kg x 5', S.est1rmAdded(70, 10, 5), 80 * (1 + 5 / 30) - 70);
   eq('a single rep is the load itself', S.est1rmAdded(70, 12.5, 1), 12.5);
@@ -67,6 +74,20 @@
   eq('8 weeks of rows', rep.rows.length, 8);
   var pain = S.straightArmReport([{ date: today, exercise: 'Front lever', isometric: true, sets: [{ reps: 10, pain: true }] }], function () { return true; }, 1, today);
   check('pain flag raises a warning', pain.flags.some(function (f) { return f[0] === 'warn'; }), pain.flags);
+
+  group('Colour themes');
+  function lum(hex) { var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  eq('ten themes', S.THEMES.length, 10);
+  eq('theme names are unique', new Set(S.THEMES.map(function (t) { return t.name; })).size, 10);
+  eq('every colour is a 6-digit hex', S.THEMES.every(function (t) { return ['accent', 'bg', 'border'].concat(t.dark ? ['dark'] : []).every(function (k) { return /^#[0-9a-f]{6}$/i.test(t[k]); }); }), true);
+  eq('white text is readable on every accent (3.4:1 or better)', S.THEMES.filter(function (t) { return contrast(t.accent, '#ffffff') < 3.4; }).map(function (t) { return t.name; }), []);
+  eq('accent text is readable on its own tint (2.8:1 or better)', S.THEMES.filter(function (t) { return contrast(t.accent, t.bg) < 2.8; }).map(function (t) { return t.name; }), []);
+  eq('dark-mode accent is readable on the dark surface (4.5:1 or better)', S.THEMES.filter(function (t) { return contrast(t.dark || t.accent, '#262420') < 4.5; }).map(function (t) { return t.name; }), []);
+
+  eq('white text on a deep accent', S.onAccent('#be2b65'), '#ffffff');
+  eq('dark text on a light accent', S.onAccent('#ffa914'), '#16140f');
+  eq('dark text on a light periwinkle', S.onAccent('#9fb0ff'), '#16140f');
 
   group('Library file consistency');
   fetch('workout-library.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (L) {

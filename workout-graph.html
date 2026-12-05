@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Workout Progress</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#fbfaf8" />
@@ -24,6 +24,8 @@
       var mode = (saved === 'light' || saved === 'dark') ? saved
         : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', mode);
+      var lk = JSON.parse(localStorage.getItem('workout-log-look-v1') || 'null');
+      if (!lk || lk.glass !== false) document.documentElement.classList.add('glass');
     } catch (e) { /* ignore */ }
   })();
 </script>
@@ -48,7 +50,7 @@
   /* the shared .tab style now assumes a per-item colour (category tabs) —
      these range tabs have no per-item colour, so they need their own look */
   #rangeTabs.tabs .tab { color: var(--text-secondary); background: var(--surface-2); border: 1px solid var(--border-strong); text-shadow: none; }
-  #rangeTabs.tabs .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: none; }
+  #rangeTabs.tabs .tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
   .period-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 14px; }
   .chart-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
   .chart-card canvas { max-width: 100%; }
@@ -93,7 +95,7 @@
 <body>
 
 <header>
-  <div class="header-date-btn" style="cursor:default;">Progress</div>
+  <span class="date-btn" style="cursor:default;"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Progress</span>
   <div class="header-btns">
     <a class="menu-btn" href="workout-log-standalone.html" aria-label="Back to the workout log" title="Home"><i class="fa-solid fa-house" aria-hidden="true"></i></a>
     <a class="menu-btn" href="workout-log-standalone.html#config" aria-label="Manage categories &amp; blocks" title="Categories &amp; blocks"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></a>

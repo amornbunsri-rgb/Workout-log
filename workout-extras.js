@@ -61,25 +61,30 @@
     '<div class="hold-actions"><button type="button" class="hold-primary" id="hbMain">Start</button><button type="button" id="hbAlt">Skip</button></div>' +
     '<div class="hold-settings">' +
       '<label class="hold-only hold-pick"><span>Get ready</span> <select id="hbPrep"></select></label>' +
-      '<label class="hold-pick"><span>Rest</span> <select id="hbRest"></select></label>' +
+      '<div class="hold-pick"><span>Rest</span><b class="hold-rest-out" id="hbRestOut">1:30</b></div>' +
+      '<label class="hold-slider"><span>Minutes <b id="hbRestMinOut">1</b></span><input type="range" id="hbRestMin" min="0" max="10" step="1" aria-label="Rest minutes" /></label>' +
+      '<label class="hold-slider"><span>Seconds <b id="hbRestSecOut">30</b></span><input type="range" id="hbRestSec" min="0" max="55" step="5" aria-label="Rest seconds" /></label>' +
       '<label class="hold-auto"><input type="checkbox" id="hbAuto" /> Start the rest timer automatically after each set</label>' +
     '</div>';
   document.body.appendChild(bar);
   function $(id) { return bar.querySelector('#' + id); }
 
   [0, 3, 5, 10, 15].forEach(function (s) { var o = document.createElement('option'); o.value = s; o.textContent = s ? s + ' s' : 'off'; $('hbPrep').appendChild(o); });
-  function fillRest() {
-    var list = [30, 45, 60, 90, 120, 180, 240];
-    if (list.indexOf(cfg.rest) < 0) list.push(cfg.rest);
-    list.sort(function (a, b) { return a - b; });
-    $('hbRest').innerHTML = list.map(function (s) { return '<option value="' + s + '">' + (s % 60 === 0 ? (s / 60) + ' min' : s + ' s') + '</option>'; }).join('');
-    $('hbRest').value = cfg.rest;
+  function syncRest() {
+    var m = Math.floor(cfg.rest / 60), sc = cfg.rest % 60;
+    $('hbRestMin').value = m; $('hbRestSec').value = sc;
+    $('hbRestMinOut').textContent = m; $('hbRestSecOut').textContent = sc; $('hbRestOut').textContent = mmss(cfg.rest);
   }
-  fillRest();
+  syncRest();
   $('hbPrep').value = cfg.prep;
   $('hbAuto').checked = cfg.autoRest;
   $('hbPrep').onchange = function () { cfg.prep = +this.value; save(); };
-  $('hbRest').onchange = function () { cfg.rest = +this.value; save(); };
+  function onRestSlider() {
+    cfg.rest = Math.max(10, Math.min(600, (+$('hbRestMin').value) * 60 + (+$('hbRestSec').value)));
+    save(); syncRest();
+    if (isOpen() && phase === 'idle') render();
+  }
+  $('hbRestMin').oninput = $('hbRestSec').oninput = onRestSlider;
   $('hbAuto').onchange = function () { cfg.autoRest = this.checked; save(); if (this.checked) audio(); };
 
   // ---------- where the seconds go ----------

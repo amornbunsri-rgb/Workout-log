@@ -21,6 +21,8 @@
       var mode = (saved === 'light' || saved === 'dark') ? saved
         : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', mode);
+      var lk = JSON.parse(localStorage.getItem('workout-log-look-v1') || 'null');
+      if (!lk || lk.glass !== false) document.documentElement.classList.add('glass');
     } catch (e) { /* ignore */ }
   })();
 </script>

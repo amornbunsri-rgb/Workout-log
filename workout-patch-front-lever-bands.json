@@ -1,0 +1,143 @@
+{
+ "backupKind": "patch",
+ "weightsInKg": true,
+ "deleted": {},
+ "data": {
+  "Skill": [
+   {
+    "id": "1789212967131",
+    "date": "2026-09-12",
+    "exercise": "Front lever",
+    "isometric": true,
+    "perLeg": false,
+    "notes": "1-3th purple band, 4th green band",
+    "sets": [
+     {
+      "reps": 15,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 15,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 11,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 17,
+      "variation": "Full",
+      "assisted": true
+     }
+    ],
+    "unilateral": false,
+    "updatedAt": 1792799669957,
+    "attempts": [],
+    "isPR": true,
+    "prTypes": [
+     "Full: hold 17s"
+    ]
+   },
+   {
+    "id": "1789489065911",
+    "date": "2026-09-15",
+    "exercise": "Front lever",
+    "isometric": true,
+    "unilateral": false,
+    "notes": "1 yellow, 2 half purple, 3 ~, 4 green",
+    "sets": [
+     {
+      "reps": 7,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 9,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 11,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 14,
+      "variation": "Full",
+      "assisted": true
+     }
+    ],
+    "updatedAt": 1792799669957,
+    "attempts": []
+   },
+   {
+    "id": "1789815109862",
+    "date": "2026-09-19",
+    "exercise": "Front lever",
+    "isometric": true,
+    "unilateral": false,
+    "notes": "1st half purp, 2&3 purple, 4 green+10 sec",
+    "sets": [
+     {
+      "reps": 12,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 15,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 13,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 15,
+      "variation": "Full",
+      "assisted": true
+     }
+    ],
+    "updatedAt": 1792799669957,
+    "attempts": []
+   },
+   {
+    "id": "1790252878112",
+    "date": "2026-09-24",
+    "exercise": "Front lever",
+    "isometric": true,
+    "unilateral": false,
+    "notes": "1. Yellow, 2. Half purple, 3. ~ + 15s tucked, 4. Purple + 19s tucked",
+    "sets": [
+     {
+      "reps": 9,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 12,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 8,
+      "variation": "Full",
+      "assisted": true
+     },
+     {
+      "reps": 12,
+      "variation": "Full",
+      "assisted": true
+     }
+    ],
+    "updatedAt": 1792799669957,
+    "attempts": []
+   }
+  ]
+ },
+ "exportedAt": "2026-10-23T23:54:29"
+}
