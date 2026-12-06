@@ -9,7 +9,7 @@
   if (!App || !openBtn) return;
 
   var LS_KEY = 'workout-log-profile-v1';
-  var state = { name: '', clientId: '', linked: false, lastSync: 0, deleted: [], primary: false };
+  var state = { name: '', clientId: '', linked: false, lastSync: 0, deleted: [] };
   try { Object.assign(state, JSON.parse(localStorage.getItem(LS_KEY)) || {}); } catch (e) { /* first run */ }
   function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
   function toast(m) { App.showToast(m); }
@@ -134,7 +134,6 @@
         '<div class="section-label-row"><div class="section-label">Google Drive sync</div></div>' +
         '<div class="empty" style="padding:0 0 8px;">Backs up your workouts, bodyweight, avatar and photos to a private app folder in your own Drive.</div>' +
         '<input type="text" id="pfClientId" placeholder="Google OAuth client ID" autocomplete="off" spellcheck="false" aria-label="Google OAuth client ID" />' +
-        '<label class="lib-opt"><input type="checkbox" id="pfPrimary" /> This is my main device (pushes to Drive; others only pull)</label>' +
         '<div class="profile-sync-actions">' +
           '<button type="button" id="pfSync" class="primary-btn">Sync now</button>' +
           '<button type="button" id="pfPush" class="text-btn" title="Make Drive match this device (removed workouts stay removed)">Overwrite Drive</button>' +
@@ -685,9 +684,14 @@
   // ---------------- Google Drive sync ----------------
   var SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   var token = null, tokenExp = 0, gisPromise = null, busy = false;
+  var TOKEN_KEY = 'workout-log-gtoken-v1';
+  function savedToken() {
+    try {
+      var t = JSON.parse(localStorage.getItem(TOKEN_KEY));
+      if (t && t.token && t.exp && t.cid === state.clientId) { token = t.token; tokenExp = t.exp; }
+    } catch (e) { /* none saved */ }
+  }
   $('pfClientId').value = state.clientId;
-  $('pfPrimary').checked = !!state.primary;
-  $('pfPrimary').onchange = function () { state.primary = this.checked; save(); };
   $('pfClientId').onchange = function () { state.clientId = this.value.trim(); state.linked = false; token = null; save(); };
   function status(msg, isErr) {
     var el = $('pfSyncStatus');
@@ -715,6 +719,7 @@
   }
   function getToken() {
     if (onFile()) return Promise.reject(new Error(FILE_MSG));
+    if (!token) savedToken();
     if (token && Date.now() < tokenExp - 60000) return Promise.resolve(token);
     var g = preloadGis();
     if (!g) return Promise.reject(new Error('Paste your Google client ID first.'));
@@ -726,6 +731,7 @@
             if (r.error) return rej(new Error(r.error_description || r.error));
             token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000;
             state.linked = true; save(); res(token);
+            try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: token, exp: tokenExp, cid: state.clientId })); } catch (e) { /* ignore */ }
           },
           error_callback: function (e) { rej(new Error(e && e.type === 'popup_closed' ? 'Sign-in was closed.' : 'Google sign-in failed' + (e && e.type ? ' (' + e.type + ')' : ''))); }
         });
@@ -771,8 +777,7 @@
     getToken().then(listFiles).then(function (files) {
       var byName = {};
       files.forEach(function (f) { byName[f.name] = f; });
-      var pulling = mode === 'pull';
-      var pull = ((mode === 'merge' || pulling) && byName['backup.json'])
+      var pull = (mode === 'merge' && byName['backup.json'])
         ? (status('Reading Drive backup…'), download(byName['backup.json']).then(function (t) { return JSON.parse(t); }))
         : Promise.resolve(null);
       return pull.then(function (remote) {
@@ -799,8 +804,8 @@
             return dbAll('photos');
           }).then(function (nowLocal) {
             // photos only here: upload them; photos deleted here: remove from Drive
-            var up = pulling ? [] : nowLocal.filter(function (p) { return !byName['photo-' + p.id + '.jpg']; });
-            var gone = pulling ? [] : state.deleted.map(function (id) { return byName['photo-' + id + '.jpg']; }).filter(Boolean);
+            var up = nowLocal.filter(function (p) { return !byName['photo-' + p.id + '.jpg']; });
+            var gone = state.deleted.map(function (id) { return byName['photo-' + id + '.jpg']; }).filter(Boolean);
             return seq(up, function (p) { return upload('photo-' + p.id + '.jpg', p.blob, 'image/jpeg'); })
               .then(function () { return seq(gone, removeRemote); })
               .then(function () { return nowLocal; });
@@ -809,10 +814,9 @@
           // avatar: newest copy wins
           return dbGet('meta', 'avatar').then(function (rec) {
             var rf = byName['avatar.jpg'];
-            if (!pulling && rec && (!rf || rec.updated > Date.parse(rf.modifiedTime))) return upload('avatar.jpg', rec.blob, 'image/jpeg', rf);
+            if (rec && (!rf || rec.updated > Date.parse(rf.modifiedTime))) return upload('avatar.jpg', rec.blob, 'image/jpeg', rf);
             if (!rec && rf) return download(rf, true).then(function (b) { return dbPut('meta', { blob: b, updated: Date.now() }, 'avatar'); });
           }).then(function () {
-            if (pulling) return null;
             status('Uploading backup…');
             var backup = {
               version: 1, updatedAt: Date.now(),
@@ -837,15 +841,6 @@
   $('pfPush').onclick = function () {
     if (confirm('Replace the backup on Google Drive with what is on this device?')) sync('push');
   };
-
-  function autoSync() {
-    if (!state.clientId || !state.linked || onFile()) return;
-    sync(state.primary ? 'merge' : 'pull');
-  }
-  setTimeout(autoSync, 2500);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden' && state.primary) autoSync();
-  });
 
   loadAvatar();
   showLastSync();

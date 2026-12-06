@@ -1046,3 +1046,9 @@ html.glass .exercise-nav, html.glass .graph-main > .section-label-row, html.glas
 html.glass .graph-main > .section-label-row { margin-bottom: 14px; }
 html.glass .period-nav { width: fit-content; margin: 4px auto 14px; padding: 6px 12px; border-radius: 999px; }
 html.glass .totals-row { margin-bottom: 14px; }
+
+/* ---- font sizes in the logging area ---- */
+.block-pill-select { font-size: 16px; font-weight: 400; }
+.set-col input { font-size: 40px; }
+.set-col .set-field label { font-size: 13px; }
+.set-col select.equip-select { font-size: 13px; }

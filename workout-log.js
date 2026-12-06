@@ -362,7 +362,11 @@
   let skillLines = loadSkills();
 
   let selectedExercise = "";
-  let sortMode = "ascending";
+  function loadSort(key, valid, def) {
+    try { const v = localStorage.getItem(key); if (valid.includes(v)) return v; } catch (e) { /* ignore */ }
+    return def;
+  }
+  let sortMode = loadSort('workout-log-sort-v1', ['ascending', 'alphabetical', 'mostused'], 'ascending');
   let calViewDate = new Date();
   let selectedCalDate = null;
   let expandedWeeks = new Set();
@@ -1539,7 +1543,7 @@
   Object.keys(BULK_UI).forEach(k => { const btn = document.getElementById(BULK_UI[k].btn); if (btn) btn.onclick = () => toggleBulk(k); });
 
   let assigningCategory = null; // name of the category currently showing its "move exercises in" checklist, or null
-  let catListSort = 'added';
+  let catListSort = loadSort('workout-log-sort-cats-v1', ['added', 'alphabetical'], 'added');
   function updateCatSortBtn() {
     const btn = document.getElementById('categoriesSortBtn');
     if (!btn) return;
@@ -1703,7 +1707,7 @@
     category: { icon: 'fa-tags', label: 'Category' },
     newest: { icon: 'fa-clock-rotate-left', label: 'Newest' }
   };
-  let exListSort = 'alphabetical';
+  let exListSort = loadSort('workout-log-sort-ex-v1', EX_SORT_MODES, 'alphabetical');
   function updateExSortBtn() {
     const btn = document.getElementById('exSortToggleBtn');
     if (!btn) return;
@@ -1776,6 +1780,7 @@
   if (exSortToggleBtn) exSortToggleBtn.onclick = () => {
     const idx = EX_SORT_MODES.indexOf(exListSort);
     exListSort = EX_SORT_MODES[(idx + 1) % EX_SORT_MODES.length];
+    lsSet('workout-log-sort-ex-v1', exListSort);
     renderAllExercisesList();
   };
   const addExerciseModalBtn = document.getElementById('addExerciseModalBtn');
@@ -1864,11 +1869,12 @@
   newCatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('addCatBtn').click(); });
   document.getElementById('categoriesSortBtn').onclick = () => {
     catListSort = (catListSort === 'added') ? 'alphabetical' : 'added';
+    lsSet('workout-log-sort-cats-v1', catListSort);
     renderCatEditList();
   };
 
   // ---- Equipment management (list editor + the picker used while logging) ----
-  let equipmentListSort = 'added';
+  let equipmentListSort = loadSort('workout-log-sort-equip-v1', ['added', 'alphabetical'], 'added');
   function updateEquipmentSortBtn() {
     const btn = document.getElementById('equipmentSortBtn');
     if (!btn) return;
@@ -1983,6 +1989,7 @@
   document.getElementById('newEquipmentInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('addEquipmentBtn').click(); });
   document.getElementById('equipmentSortBtn').onclick = () => {
     equipmentListSort = (equipmentListSort === 'added') ? 'alphabetical' : 'added';
+    lsSet('workout-log-sort-equip-v1', equipmentListSort);
     renderEquipmentEditList();
   };
 
@@ -2553,7 +2560,7 @@
     sel.onchange = () => { snapshotDraft(selectedExercise); activeBlock = sel.value || null; updateExercisePicker(); render(); };
   }
 
-  let blockListSort = 'added';
+  let blockListSort = loadSort('workout-log-sort-blocks-v1', ['added', 'alphabetical'], 'added');
   function updateBlockSortBtn() {
     const btn = document.getElementById('blocksSortBtn');
     if (!btn) return;
@@ -3031,6 +3038,7 @@
   newBlockInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('addBlockBtn').click(); });
   document.getElementById('blocksSortBtn').onclick = () => {
     blockListSort = (blockListSort === 'added') ? 'alphabetical' : 'added';
+    lsSet('workout-log-sort-blocks-v1', blockListSort);
     renderBlockEditList();
   };
 
@@ -3045,6 +3053,16 @@
   function sortedExerciseList() {
     let list = getDisplayExerciseList();
     if (sortMode === 'alphabetical') list.sort((a, b) => a.exObj.name.localeCompare(b.exObj.name));
+    if (sortMode === 'mostused') {
+      const uses = {};
+      categories.forEach(c => (data[c] || []).forEach(e => { uses[e.exercise] = (uses[e.exercise] || 0) + 1; }));
+      list.sort((a, b) => (uses[b.exObj.name] || 0) - (uses[a.exObj.name] || 0) || a.exObj.name.localeCompare(b.exObj.name));
+    }
+    if (activeSuperset && supersetMembers.size) {
+      const picked = Array.from(supersetMembers);
+      const rank = n => { const i = picked.indexOf(n); return i < 0 ? picked.length : i; };
+      list = list.slice().sort((a, b) => rank(a.exObj.name) - rank(b.exObj.name));
+    }
     return list;
   }
 
@@ -3301,6 +3319,7 @@
     arr.splice(toIdx, 0, moved);
     if (sortMode !== 'ascending') {
       sortMode = 'ascending';
+      lsSet('workout-log-sort-v1', sortMode);
       renderSortToggle();
     }
     if (activeBlock) saveBlocks(); else saveLists();
@@ -3563,7 +3582,11 @@
   exerciseText.addEventListener('input', renderModifiers);
 
   function renderSortToggle() {
-    if (sortMode === 'alphabetical') {
+    if (sortMode === 'mostused') {
+      sortToggleBtn.innerHTML = '<i class="fa-solid fa-chart-simple" aria-hidden="true"></i>';
+      sortToggleBtn.title = 'Sort: most used — tap to change';
+      sortToggleBtn.setAttribute('aria-label', 'Sort: most used (tap to change)');
+    } else if (sortMode === 'alphabetical') {
       sortToggleBtn.innerHTML = '<i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i>';
       sortToggleBtn.title = 'Sort: alphabetical — tap to change';
       sortToggleBtn.setAttribute('aria-label', 'Sort: alphabetical (tap to change)');
@@ -3574,7 +3597,8 @@
     }
   }
   sortToggleBtn.onclick = () => {
-    sortMode = (sortMode === 'ascending') ? 'alphabetical' : 'ascending';
+    sortMode = sortMode === 'ascending' ? 'alphabetical' : sortMode === 'alphabetical' ? 'mostused' : 'ascending';
+    lsSet('workout-log-sort-v1', sortMode);
     renderSortToggle();
     updateExercisePicker();
   };
