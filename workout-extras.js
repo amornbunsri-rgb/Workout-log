@@ -61,7 +61,6 @@
     '<div class="hold-actions"><button type="button" class="hold-primary" id="hbMain">Start</button><button type="button" id="hbAlt">Skip</button></div>' +
     '<div class="hold-settings">' +
       '<label class="hold-only hold-pick"><span>Get ready</span> <select id="hbPrep"></select></label>' +
-      '<div class="hold-pick"><span>Rest</span><b class="hold-rest-out" id="hbRestOut">1:30</b></div>' +
       '<label class="hold-slider"><span>Minutes <b id="hbRestMinOut">1</b></span><input type="range" id="hbRestMin" min="0" max="10" step="1" aria-label="Rest minutes" /></label>' +
       '<label class="hold-slider"><span>Seconds <b id="hbRestSecOut">30</b></span><input type="range" id="hbRestSec" min="0" max="55" step="5" aria-label="Rest seconds" /></label>' +
       '<label class="hold-auto"><input type="checkbox" id="hbAuto" /> Start the rest timer automatically after each set</label>' +
@@ -73,7 +72,7 @@
   function syncRest() {
     var m = Math.floor(cfg.rest / 60), sc = cfg.rest % 60;
     $('hbRestMin').value = m; $('hbRestSec').value = sc;
-    $('hbRestMinOut').textContent = m; $('hbRestSecOut').textContent = sc; $('hbRestOut').textContent = mmss(cfg.rest);
+    $('hbRestMinOut').textContent = m; $('hbRestSecOut').textContent = sc;
   }
   syncRest();
   $('hbPrep').value = cfg.prep;
@@ -212,6 +211,9 @@
     var a = $('hbAlt'); a.textContent = alt; a.style.display = alt ? '' : 'none';
     var lbl = document.getElementById('holdBtnLabel'); if (lbl) lbl.textContent = info.isometric ? 'Hold' : 'Rest';
     btn.classList.toggle('on', phase !== 'idle');
+    if (window.WorkoutTopBar) {
+      window.WorkoutTopBar.set('rest', phase === 'idle' ? null : { icon: 'fa-hourglass-half', label: label, text: time, open: function () { open(); } });
+    }
   }
 
   $('hbMain').onclick = function () {

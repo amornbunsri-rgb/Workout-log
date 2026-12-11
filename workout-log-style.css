@@ -1052,3 +1052,12 @@ html.glass .totals-row { margin-bottom: 14px; }
 .set-col input { font-size: 40px; }
 .set-col .set-field label { font-size: 13px; }
 .set-col select.equip-select { font-size: 13px; }
+
+/* ---- sticky top bar: running timer / stopwatch / rest (see workout-tools.js) ---- */
+.top-timer {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; background: var(--accent); color: var(--on-accent);
+  border: none; border-radius: 0; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 10px rgba(20, 18, 14, 0.2);
+}
+.top-timer.hidden { display: none; }
+.top-timer-time { font-size: 17px; font-variant-numeric: tabular-nums; }

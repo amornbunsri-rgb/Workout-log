@@ -142,7 +142,37 @@
   function renderIndicator() {
     var active = timerRunning || swRunning || metRunning;
     openBtn.classList.toggle('on', active || !win.classList.contains('hidden'));
+    pubTop();
   }
+
+  // ---------- sticky top bar: shows the running timer / stopwatch / rest over the header ----------
+  // Other timers (the rest timer in workout-extras.js) register through window.WorkoutTopBar.set(key, info).
+  var topBar = document.createElement('button');
+  topBar.type = 'button';
+  topBar.id = 'topTimerBar';
+  topBar.className = 'top-timer hidden';
+  topBar.setAttribute('aria-live', 'off');
+  document.body.appendChild(topBar);
+  var topSources = {};
+  function renderTop() {
+    var keys = Object.keys(topSources);
+    if (!keys.length) { topBar.classList.add('hidden'); topBar.onclick = null; return; }
+    var s = topSources[keys[0]];
+    topBar.innerHTML = '<i class="fa-solid ' + s.icon + '" aria-hidden="true"></i> <span class="top-timer-label">' + s.label + '</span> <span class="top-timer-time">' + s.text + '</span>';
+    topBar.setAttribute('aria-label', s.label + ' ' + s.text + ', tap to open');
+    topBar.onclick = s.open;
+    topBar.classList.remove('hidden');
+  }
+  function pubTop() {
+    if (timerRunning) topSources.timer = { icon: 'fa-hourglass-half', label: 'Timer', text: mmss(timerRemaining()), open: function () { showTab('timer'); setOpen(true); } };
+    else delete topSources.timer;
+    if (swRunning) topSources.stopwatch = { icon: 'fa-stopwatch', label: 'Stopwatch', text: swFormat(swTime()), open: function () { showTab('stopwatch'); setOpen(true); } };
+    else delete topSources.stopwatch;
+    renderTop();
+  }
+  window.WorkoutTopBar = {
+    set: function (key, info) { if (info) topSources[key] = info; else delete topSources[key]; renderTop(); }
+  };
   function renderAll() { renderTimer(); renderStopwatch(); renderMetronome(); renderIndicator(); }
 
   function showTab(name) {
@@ -166,6 +196,7 @@
       if (tab === 'timer') renderTimer();
       else if (tab === 'stopwatch') renderStopwatch();
     }
+    pubTop();
     if (!timerRunning && !swRunning && tickId) { clearInterval(tickId); tickId = 0; }
   }
   function ensureTick() { if (!tickId) tickId = setInterval(tick, 100); }

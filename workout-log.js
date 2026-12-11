@@ -39,8 +39,8 @@
   const EX_COLOR_PALETTE = ["#4B0F45", "#FFEEE4", "#E1D571", "#E4599C", "#FE9214", "#6FE3CC", "#185D7A", "#C8DB2A", "#EF4687", "#F8CF9B"];
   const PER_LEG_EXERCISES = ["tucked lever"];
   const MIN_SETS = 1;
-  const MAX_SETS = 20;
-  const DEFAULT_NUM_SETS = 1; // every exercise starts with one set; Add set / Remove set only change the current screen
+  const MAX_SETS = 40;
+  const DEFAULT_NUM_SETS = 4; // every exercise starts with four sets; Add set / Remove set only change the current screen
 
   const DATA_KEY = "workout-log-data-v1";
   const LISTS_KEY = "workout-log-lists-v3";
@@ -339,7 +339,7 @@
       variation: (typeof st.variation === 'string' && st.variation) ? st.variation : null,
       metric,
       target: target > 0 ? target : (metric === 'hold' ? 20 : 5),
-      sets: sets >= 1 ? Math.min(sets, 20) : 3,
+      sets: sets >= 1 ? Math.min(sets, MAX_SETS) : 3,
       doneDate: (typeof st.doneDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st.doneDate)) ? st.doneDate : null
     };
   }
@@ -802,7 +802,7 @@
 
   // ---- Attempts (quick hold tries for isometric skills — a separate, lighter log than a working set) ----
   let holdMode = 'sets'; // 'sets' | 'attempts' — only meaningful for isometric exercises
-  const DEFAULT_NUM_ATTEMPTS = 3;
+  const DEFAULT_NUM_ATTEMPTS = 4;
   let numAttempts = DEFAULT_NUM_ATTEMPTS;
   let attemptsScrollOffset = 0;
   function buildAttemptsGrid() {
@@ -869,7 +869,7 @@
   function resetLogInputs(opts) {
     opts = opts || {};
     clearSetInputs();
-    numSets = 1;
+    numSets = DEFAULT_NUM_SETS;
     setsScrollOffset = 0;
     buildSetsGrid();
     clearAttemptInputs();
@@ -1023,11 +1023,17 @@
     return hit ? hit.variations : [];
   }
   // Some variations are one-sided even when the exercise is not (Archer, Typewriter, one-arm): their sets take left/right values.
-  function isOneSidedVariation(name, variation) {
-    if (!variation) return false;
+  // The one-sided (L/R) variations of an exercise: your own list's "(uni)" entries if you saved a list, else the library's.
+  function oneSidedFor(name) {
+    const owner = findExerciseOwner(name);
+    if (owner && Array.isArray(owner.exObj.variations) && owner.exObj.variations.length) return owner.exObj.oneSided || [];
     const lib = window.WorkoutLibrary && window.WorkoutLibrary.get();
     const hit = lib && Array.isArray(lib.variations) ? lib.variations.find(v => exKey(v.exercise) === exKey(name)) : null;
-    return !!(hit && Array.isArray(hit.oneSided) && hit.oneSided.includes(variation));
+    return (hit && Array.isArray(hit.oneSided)) ? hit.oneSided : [];
+  }
+  function isOneSidedVariation(name, variation) {
+    if (!variation) return false;
+    return oneSidedFor(name).includes(variation);
   }
   function setIsUni(name, i) {
     if (isUnilateralExercise(name)) return true;
@@ -2469,7 +2475,7 @@
     const sets = Math.round(Number(document.getElementById('skillStepSets').value));
     if (!name) { alert('Give the step a name.'); return; }
     if (!(target > 0)) { alert('Enter a target greater than 0.'); return; }
-    if (!(sets >= 1 && sets <= 20)) { alert('Sets must be between 1 and 20.'); return; }
+    if (!(sets >= 1 && sets <= MAX_SETS)) { alert('Sets must be between 1 and ' + MAX_SETS + '.'); return; }
     const line = skillLines.find(l => l.id === skillStepEditing.lineId);
     if (!line) { closeSkillStepModal(); return; }
     const fields = {
@@ -2893,6 +2899,7 @@
         category: cat, name: e.name, color: e.color || getCategoryColor(cat), isometric: !!e.isometric, unilateral: !!e.unilateral,
         custom: Array.isArray(e.variations) && e.variations.length ? e.variations.slice() : null,
         effective: exerciseVariations(e.name),
+        oneSided: oneSidedFor(e.name),
         entries: (data[cat] || []).filter(x => sameExName(x.exercise, e.name)).length
       });
     }));
@@ -2910,11 +2917,13 @@
     });
     return out;
   }
-  function setCustomVariations(cat, name, list) {
+  function setCustomVariations(cat, name, list, oneSided) {
     const ex = (exerciseLists[cat] || []).find(e => e.name === name);
     if (!ex) return false;
     const clean = Array.from(new Set((list || []).map(v => String(v).trim()).filter(Boolean)));
+    const uni = Array.from(new Set((oneSided || []).map(v => String(v).trim()).filter(v => clean.includes(v))));
     if (clean.length) ex.variations = clean; else delete ex.variations;
+    if (clean.length && uni.length) ex.oneSided = uni; else delete ex.oneSided;
     saveLists();
     updateMetricsSection(currentExerciseName());
     return true;
@@ -4555,6 +4564,12 @@
     return entry;
   }
 
+  // short toast text for a saved entry: "Pull-ups, 4 sets" / "Dead hang, 3 attempts"
+  function entrySummary(e) {
+    if (e.distance != null) return e.exercise;
+    if (e.attempts && e.attempts.length) return e.exercise + ', ' + e.attempts.length + ' attempts';
+    return e.exercise + ', ' + (e.sets || []).length + ' sets';
+  }
   document.getElementById('addBtn').onclick = () => {
     errEl.classList.add('hidden');
     const date = dateInput.value;
@@ -4597,8 +4612,9 @@
     { const pm = activeBlock ? planMeta[activeBlock] : null; if (pm && pm.uid) recordPlanSession(pm, date); }
     if (activeSuperset) { activeSuperset.count += added.length; }
     const anyPR = added.some(a => a.entry.isPR);
-    if (added.length > 1 && !anyPR) showToast(`Logged ${added.length} exercises`);
     announceNewlyMetSkills(skillsMetBefore, anyPR);
+    const logMsg = 'Logged: ' + added.map(a => entrySummary(a.entry)).join(' · ');
+    if (anyPR) setTimeout(() => showToast(logMsg), lastToastMs + 200); else showToast(logMsg);
 
     // jump the calendar to the month of the entry you just added, so it's visible immediately
     const addedDate = new Date(date + 'T00:00:00');
