@@ -111,9 +111,11 @@
         '<div id="goalList" style="margin-top:8px;"></div>' +
       '</div>' +
       '<div class="module">' +
-        '<div class="section-label-row"><div class="section-label">Achievements</div><div class="lib-count" id="achCount" style="margin:0;"></div></div>' +
+        '<div class="section-label-row"><div class="section-label">Achievements</div><div style="display:flex; gap:8px; align-items:center;"><div class="lib-count" id="achCount" style="margin:0;"></div><button class="icon-btn" id="achCollapseBtn" type="button"></button></div></div>' +
+        '<div id="achBody">' +
         '<div class="ach-grid" id="achGrid"></div>' +
         '<button type="button" class="text-btn hidden" id="achMore"></button>' +
+        '</div>' +
       '</div>' +
       '<div class="module">' +
         '<div class="section-label-row"><div class="section-label">Progress photos</div>' +
@@ -146,6 +148,7 @@
           '<li>Paste the client ID above. It only works from an http(s) address, not from a file opened directly from disk.</li></ol>' +
           '<p>Sync merges both ways. Workouts deleted on one device can come back on the next merge-sync; use <b>Overwrite Drive</b> to make Drive match this device.</p></details>' +
       '</div>' +
+      '<div class="module"><div class="section-label-row"><div class="section-label">Export &amp; import</div></div><div id="pfDataSlot"></div></div>' +
       '<div class="module"><div class="section-label-row"><div class="section-label">Reset</div></div><div id="pfResetSlot"></div></div>' +
     '</div>' +
     '<input type="file" id="pfAvatarFile" accept="image/*" class="hidden" />' +
@@ -427,6 +430,9 @@
   // the Reset section moved here from the settings menu (the main script already wired its buttons by id)
   var resetBtn = document.getElementById('resetToggleBtn');
   if (resetBtn && resetBtn.closest('.collapsible')) $('pfResetSlot').appendChild(resetBtn.closest('.collapsible'));
+  // the Excel / backup export and import buttons moved here from the settings menu (their handlers are attached by id)
+  var dataRow = document.querySelector('#menuPanel .menu-icon-row');
+  if (dataRow) $('pfDataSlot').appendChild(dataRow);
 
   var bwModule = document.getElementById('module-config-bodyweight');
   if (bwModule) {
@@ -645,6 +651,9 @@
     more.textContent = achShowAll ? 'Show fewer' : 'Show all (' + items.length + ')';
   }
   $('achMore').onclick = function () { achShowAll = !achShowAll; renderAchievements(); };
+  // folded by default; the choice is remembered
+  if (window.WorkoutShared.ui.get('collapsed:achBody', undefined) === undefined) window.WorkoutShared.ui.set('collapsed:achBody', true);
+  window.WorkoutShared.ui.collapse($('achCollapseBtn'), $('achBody'), 'collapsed:achBody');
   if (window.WorkoutLibrary) {
     window.WorkoutLibrary.ready.then(function () { renderMeasurements(); renderAchievements(); });
     window.WorkoutLibrary.onChange(function () { renderMeasurements(); renderAchievements(); });

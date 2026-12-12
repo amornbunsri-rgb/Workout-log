@@ -156,12 +156,13 @@
   var topSources = {};
   function renderTop() {
     var keys = Object.keys(topSources);
-    if (!keys.length) { topBar.classList.add('hidden'); topBar.onclick = null; return; }
+    if (!keys.length) { topBar.classList.add('hidden'); topBar.onclick = null; document.documentElement.classList.remove('has-top-timer'); return; }
     var s = topSources[keys[0]];
     topBar.innerHTML = '<i class="fa-solid ' + s.icon + '" aria-hidden="true"></i> <span class="top-timer-label">' + s.label + '</span> <span class="top-timer-time">' + s.text + '</span>';
     topBar.setAttribute('aria-label', s.label + ' ' + s.text + ', tap to open');
     topBar.onclick = s.open;
     topBar.classList.remove('hidden');
+    document.documentElement.classList.add('has-top-timer');
   }
   function pubTop() {
     if (timerRunning) topSources.timer = { icon: 'fa-hourglass-half', label: 'Timer', text: mmss(timerRemaining()), open: function () { showTab('timer'); setOpen(true); } };

@@ -225,7 +225,7 @@
   .pill-select-btn.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
   .sets-wrap { display: flex; flex-direction: column; gap: 10px; }
   .sets-grid { display: flex; flex-direction: column; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
-  .add-set-row { display: flex; justify-content: center; gap: 10px; }
+  .add-set-row { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 8px; }
   #distanceRow { flex-direction: column; gap: 14px; }
   .distance-row-pair { display: flex; gap: 16px; justify-content: center; width: 100%; }
   .set-col { display: flex; flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 12px; width: 100%; }
@@ -727,7 +727,7 @@ html.profile-open body { overflow: hidden; }
 .hold-bar { position: fixed; z-index: 46; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom-bar-h) + 14px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 24px)); background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 8px 28px rgba(20, 18, 14, 0.22); padding: 10px 14px 12px; }
 .hold-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 .hold-head button { width: 28px; height: 28px; border: none; border-radius: 8px; background: none; color: var(--text-muted); font-size: 14px; cursor: pointer; }
-.hold-time { text-align: center; font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; }
+.hold-time { text-align: center; font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; }
 .hold-bar.phase-prep .hold-time { color: var(--text-muted); }
 .hold-bar.phase-hold .hold-time { color: var(--accent); }
 .hold-bar.phase-rest .hold-time { color: #2f7d4f; }
@@ -944,6 +944,9 @@ html, body { touch-action: manipulation; }
 .header-btns .menu-btn:active { background: var(--accent-bg); color: var(--accent); transform: scale(0.94); }
 .header-btns .menu-btn.on { background: var(--accent-bg); color: var(--accent); border: none; }
 .header-btns .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.header-btns .menu-btn { flex-direction: column; gap: 3px; padding: 4px 2px; }
+.header-btns .menu-btn > i { font-size: clamp(15px, 2.4vh, 20px); line-height: 1; }
+.nav-label { font-size: 10.5px; font-weight: 700; line-height: 1; white-space: nowrap; letter-spacing: 0.01em; }
 
 /* ================= the background behind everything (see WorkoutShared.look) ================= */
 #appBackdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
@@ -1060,4 +1063,103 @@ html.glass .totals-row { margin-bottom: 14px; }
   border: none; border-radius: 0; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 10px rgba(20, 18, 14, 0.2);
 }
 .top-timer.hidden { display: none; }
-.top-timer-time { font-size: 17px; font-variant-numeric: tabular-nums; }
+.top-timer-time { font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+html.has-top-timer body { padding-top: calc(62px + env(safe-area-inset-top, 0px) + clamp(14px, 3.5vh, 22px)); }
+#addBtn {
+  flex: 0 0 auto; width: auto; white-space: nowrap; background: var(--accent); color: var(--on-accent); border: none; border-radius: 999px;
+  padding: 9px 18px; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+#addBtn:hover { opacity: 0.92; }
+.add-row { display: flex; justify-content: center; }
+
+/* ================= exercise panel: slides down from the top, full width ================= */
+.ex-panel-trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 10px 14px;
+  border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-primary);
+  font-family: inherit; font-size: 14px; cursor: pointer; text-align: left;
+}
+.ex-panel-trigger-label { flex-shrink: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.ex-panel-trigger-name { flex: 1; min-width: 0; font-weight: 700; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-panel-trigger > i { color: var(--text-muted); transition: transform 0.25s; }
+.ex-panel-trigger[aria-expanded="true"] > i { transform: rotate(180deg); }
+#module-exercise.ex-panel {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 96; margin: 0; max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 14px 18px; border-radius: 0 0 18px 18px;
+  background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: none !important; border-bottom: 1px solid var(--border-strong) !important; box-shadow: 0 14px 34px rgba(20, 18, 14, 0.28) !important;
+  transform: translateY(-105%); visibility: hidden; transition: transform 0.28s ease, visibility 0.28s;
+}
+#module-exercise.ex-panel.open { transform: translateY(0); visibility: visible; }
+.ex-panel-handle { display: flex; justify-content: center; margin-bottom: 10px; }
+.ex-panel-close {
+  display: inline-flex; align-items: center; gap: 8px; font-family: inherit; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 6px 16px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-secondary); cursor: pointer;
+}
+.ex-panel-scrim { position: fixed; inset: 0; z-index: 95; background: rgba(20, 18, 14, 0.35); }
+.ex-panel-scrim.hidden { display: none; }
+
+/* ---- progress page (graphs moved into the main app) ---- */
+
+  .import-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .import-row input[type="file"] { display: none; }
+  .empty-state { text-align: center; padding: 50px 16px; color: var(--text-muted); }
+  .empty-state i { font-size: 32px; margin-bottom: 12px; display: block; color: var(--border-strong); }
+  .empty-state .text-btn { margin-top: 14px; }
+  .graph-layout { display: flex; flex-direction: column; gap: 16px; }
+  .exercise-nav { width: 100%; }
+  .graph-main { width: 100%; min-width: 0; }
+  .ex-nav-item {
+    display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px;
+  }
+  .ex-nav-item .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .ex-nav-item > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ex-nav-item .badge { flex-shrink: 0; font-size: 10.5px; padding: 2px 7px; }
+  .ex-nav-item .count { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--text-muted); }
+  .ex-nav-item:hover { background: var(--surface-1); }
+  .ex-nav-item.active { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
+  /* the shared .tab style now assumes a per-item colour (category tabs) —
+     these range tabs have no per-item colour, so they need their own look */
+  #rangeTabs.tabs .tab { color: var(--text-secondary); background: var(--surface-2); border: 1px solid var(--border-strong); text-shadow: none; }
+  #rangeTabs.tabs .tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
+  .period-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 14px; }
+  .chart-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+  .chart-card canvas { max-width: 100%; }
+  .heatmap-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .heatmap-grid { display: flex; gap: 3px; width: fit-content; }
+  .heatmap-week { display: flex; flex-direction: column; gap: 3px; }
+  .heatmap-month-label { font-size: 10px; color: var(--text-muted); height: 14px; line-height: 14px; white-space: nowrap; }
+  .heatmap-cell { width: 11px; height: 11px; border-radius: 2px; background: var(--surface-1); }
+  .heatmap-cell.hm-future { background: transparent; }
+  .heatmap-cell.hm-0 { background: var(--surface-1); border: 1px solid var(--border); }
+  .heatmap-cell.hm-1 { background: var(--accent); opacity: 0.25; }
+  .heatmap-cell.hm-2 { background: var(--accent); opacity: 0.48; }
+  .heatmap-cell.hm-3 { background: var(--accent); opacity: 0.72; }
+  .heatmap-cell.hm-4 { background: var(--accent); opacity: 1; }
+  .heatmap-legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+  .heatmap-legend .heatmap-cell { width: 11px; height: 11px; }
+  #entriesList .edit-row { align-items: stretch; flex-direction: column; gap: 4px; }
+  #entriesList .name { line-height: 1.5; flex: 0 0 auto; }
+  #entriesList .entry-chips-col { width: 100%; }
+  #entriesList .entry-sets { margin-bottom: 0; }
+  #entriesList .entry-notes { margin-top: 2px; }
+  .totals-row { display: flex; gap: 18px; margin-bottom: 4px; flex-wrap: wrap; }
+  .totals-row .stat { font-size: 12px; color: var(--text-muted); }
+  .totals-row .stat b { font-size: 16px; color: var(--text-primary); display: block; }
+  .set-chip {
+    display: inline-block; font-size: 11.5px; padding: 2px 7px; border-radius: 10px; margin: 2px 4px 2px 0;
+    background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary);
+  }
+  .stat-line { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+  .stat-line:last-child { border-bottom: none; }
+  .stat-line .val { font-weight: 700; color: var(--accent); }
+
+  /* bottom action bar + icon buttons in the settings panel now live in workout-log-style.css */
+  .menu-panel .import-row { padding: 2px 4px 6px; }
+
+  /* ---- workout search ---- */
+  .search-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .search-row input[type="text"] { flex: 1; min-width: 0; width: auto; color: var(--text-primary); }
+  .search-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+
+.prog-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }

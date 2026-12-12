@@ -1120,18 +1120,9 @@
   // ---- Header menus ----
   const menuBtn = document.getElementById('menuBtn');
   const menuPanel = document.getElementById('menuPanel');
-  const rearrangeToggleBtn = document.getElementById('rearrangeToggleBtn');
-  const settingsListWrap = document.getElementById('settingsListWrap');
   menuBtn.onclick = (e) => {
     e.stopPropagation();
     menuPanel.classList.toggle('hidden');
-  };
-  rearrangeToggleBtn.onclick = (e) => {
-    e.stopPropagation();
-    const opening = settingsListWrap.classList.contains('hidden');
-    settingsListWrap.classList.toggle('hidden', !opening);
-    rearrangeToggleBtn.classList.toggle('open', opening);
-    if (opening) renderSettingsList();
   };
 
   // ---- Reset (settings menu) ----
@@ -1199,7 +1190,7 @@
 
   // ---- Layout (move / show / hide sections) ----
   // Calendar and entries live on the history page; everything else stays on home.
-  const PAGE_OF_MODULE = { calendar: 'history', entries: 'history' };
+  const PAGE_OF_MODULE = { calendar: 'hist-cal', entries: 'hist-cal' };
   // Cached once, before any module is ever detached — getElementById can't find a
   // detached node again, so applyLayout must work from these stable references,
   // not re-query the DOM each time (that was why toggling a section back on
@@ -1230,6 +1221,8 @@
   let currentPage = 'home';
   function navigateTo(page) {
     currentPage = page;
+    setExPanel(false);
+    if (page === 'history' && window.ProgressGraphs) window.ProgressGraphs.show();
     pageHomeEl.classList.toggle('hidden', page !== 'home');
     pageHistoryEl.classList.toggle('hidden', page !== 'history');
     pageConfigEl.classList.toggle('hidden', page !== 'config');
@@ -1238,11 +1231,11 @@
     configBtn.classList.toggle('on', page === 'config');
     skillsBtn.classList.toggle('on', page === 'skills');
     if (page === 'home') {
-      pageNavBtn.innerHTML = '<i class="fa-solid fa-calendar-days" aria-hidden="true"></i>';
-      pageNavBtn.title = 'Calendar & history';
-      pageNavBtn.setAttribute('aria-label', 'View calendar & history');
+      pageNavBtn.innerHTML = '<i class="fa-solid fa-chart-column" aria-hidden="true"></i><span class="nav-label">Progress</span>';
+      pageNavBtn.title = 'Progress';
+      pageNavBtn.setAttribute('aria-label', 'View progress');
     } else {
-      pageNavBtn.innerHTML = '<i class="fa-solid fa-house" aria-hidden="true"></i>';
+      pageNavBtn.innerHTML = '<i class="fa-solid fa-house" aria-hidden="true"></i><span class="nav-label">Home</span>';
       pageNavBtn.title = 'Home';
       pageNavBtn.setAttribute('aria-label', 'Back to home');
     }
@@ -1265,52 +1258,9 @@
       }
     } catch (e) { /* fall back to default */ }
     // Category, Calendar, and Entries list are fixed in place — not user-hideable.
-    layout.forEach(item => { if (LOCKED_MODULES.includes(item.id)) item.visible = true; });
+    layout.forEach(item => { item.visible = true; });
   }
   const LOCKED_MODULES = ['calendar', 'entries'];
-  function renderSettingsList() {
-    const listEl = document.getElementById('settingsList');
-    listEl.innerHTML = '';
-    const entries = layout.map((item, idx) => ({ item, idx })).filter(({ item }) => !LOCKED_MODULES.includes(item.id));
-    entries.forEach(({ item, idx }, i) => {
-      const row = document.createElement('div');
-      row.className = 'settings-row' + (item.visible ? '' : ' hidden-module');
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = MODULE_LABELS[item.id];
-      const actions = document.createElement('div');
-      actions.className = 'actions';
-
-      const upBtn = document.createElement('button');
-      upBtn.innerHTML = '<i class="fa-solid fa-angle-up" aria-hidden="true"></i>';
-      upBtn.disabled = i === 0;
-      upBtn.onclick = () => { const prevIdx = entries[i - 1].idx; [layout[prevIdx], layout[idx]] = [layout[idx], layout[prevIdx]]; commitLayout(); };
-
-      const downBtn = document.createElement('button');
-      downBtn.innerHTML = '<i class="fa-solid fa-angle-down" aria-hidden="true"></i>';
-      downBtn.disabled = i === entries.length - 1;
-      downBtn.onclick = () => { const nextIdx = entries[i + 1].idx; [layout[nextIdx], layout[idx]] = [layout[idx], layout[nextIdx]]; commitLayout(); };
-
-      const eyeBtn = document.createElement('button');
-      eyeBtn.className = item.visible ? 'eye-on' : '';
-      eyeBtn.innerHTML = `<i class="fa-solid fa-${item.visible ? 'eye' : 'eye-slash'}" aria-hidden="true"></i>`;
-      eyeBtn.onclick = () => { item.visible = !item.visible; commitLayout(); };
-
-      actions.appendChild(upBtn);
-      actions.appendChild(downBtn);
-      actions.appendChild(eyeBtn);
-      row.appendChild(name);
-      row.appendChild(actions);
-      listEl.appendChild(row);
-    });
-  }
-  function commitLayout() {
-    saveLayout();
-    applyLayout();
-    renderSettingsList();
-    renderCalendar();
-  }
-
   // ---- Category tabs + edit (add / rename / delete) ----
   function renderTabs() {
     // category pill next to the block pill; it shows "Category" while a block is selected
@@ -3238,6 +3188,17 @@
     updateMetricsSection(name);
   }
 
+  // The Add entry button lives in the sets row (or the attempts row), between Add set and Remove set; in distance mode it goes back to its own row.
+  const addRowHome = document.querySelector('#module-addButton .add-row');
+  function placeAddBtn() {
+    const addBtn = document.getElementById('addBtn');
+    if (!addBtn || !addRowHome) return;
+    const setsOn = !document.getElementById('setsWrap').classList.contains('hidden');
+    const attOn = !document.getElementById('attemptsWrap').classList.contains('hidden');
+    const host = attOn ? document.querySelector('#attemptsWrap .add-set-row') : setsOn ? document.querySelector('#setsWrap .add-set-row') : null;
+    if (!host) { addRowHome.appendChild(addBtn); return; }
+    host.insertBefore(addBtn, host.querySelector('.text-btn-danger'));
+  }
   function updateMetricsSection(name) {
     syncChainPills();
     const holdModeToggleBtn = document.getElementById('holdModeToggleBtn');
@@ -3248,6 +3209,7 @@
       document.getElementById('attemptsWrap').classList.add('hidden');
       holdModeToggleBtn.classList.add('hidden');
       distanceRow.classList.remove('hidden');
+      placeAddBtn();
       document.getElementById('distanceInputLabel').textContent = 'Distance (' + distanceUnitLabel().toUpperCase() + ')';
       document.getElementById('ruckKgInputLabel').textContent = 'Rucking (' + weightUnitLabel() + ')';
       document.getElementById('elevationInputLabel').textContent = 'Elevation (' + elevationUnitLabel() + ')';
@@ -3259,6 +3221,7 @@
       document.getElementById('timeInput').placeholder = ld && ld.timeMinutes != null ? timeMinutesToInputString(ld.timeMinutes) : '0:00';
       document.getElementById('ruckKgInput').placeholder = ld && ld.ruckKg != null ? String(round2(kgToDisplay(ld.ruckKg))) : '0';
       document.getElementById('elevationInput').placeholder = ld && ld.elevation != null ? String(round2(mToDisplay(ld.elevation))) : '0';
+      placeAddBtn();
       return;
     }
     distanceRow.classList.add('hidden');
@@ -3314,6 +3277,7 @@
       }
     }
   applyLastTimePlaceholders(name);
+  placeAddBtn();
   }
 
   let draggedExerciseName = null;
@@ -3435,6 +3399,7 @@
           if (selectedExercise !== prevExercise) switchExerciseInputs(prevExercise, selectedExercise);
           updateExercisePicker();
           renderModifiers();
+          if (!activeSuperset) setExPanel(false);
           if (activeSuperset) updateSupersetUI();
         };
         wrap.appendChild(b);
@@ -3487,7 +3452,31 @@
     if (exEditMode) renderExEditList();
     renderPlanStrip();
     renderModifiers();
+    renderExPanelTrigger();
   }
+
+  // ---- Exercise panel: slides down from the top, full width, over everything ----
+  function setExPanel(open) {
+    const panel = document.getElementById('module-exercise');
+    if (!panel) return;
+    panel.classList.toggle('open', open);
+    panel.setAttribute('aria-hidden', String(!open));
+    document.getElementById('exPanelScrim').classList.toggle('hidden', !open);
+    document.getElementById('exPanelTrigger').setAttribute('aria-expanded', String(open));
+  }
+  function renderExPanelTrigger() {
+    const el = document.getElementById('exPanelTriggerName');
+    if (!el) return;
+    el.textContent = activeBlock
+      ? (selectedExercise ? activeBlock + ' · ' + selectedExercise : activeBlock)
+      : (selectedExercise || 'Choose an exercise');
+  }
+  document.getElementById('exPanelTrigger').onclick = () => {
+    setExPanel(!document.getElementById('module-exercise').classList.contains('open'));
+  };
+  document.getElementById('exPanelClose').onclick = () => setExPanel(false);
+  document.getElementById('exPanelScrim').onclick = () => setExPanel(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setExPanel(false); });
 
   function renderExEditList() {
     exEditList.innerHTML = '';
@@ -4861,15 +4850,6 @@
       sendDataToGraphWindow(graphWindowRef);
     }
   });
-  const graphLink = document.getElementById('graphLink');
-  // Hosted on a web address (https / localhost) both pages share the same saved data, so the graph simply opens
-  // in this window like any other link. Only a copy opened straight from disk needs the separate-window hand-off.
-  graphLink.addEventListener('click', () => {
-    if (location.protocol !== 'file:') return;
-    // opened from disk: leave the current data where the graph page looks for it, then navigate normally (same window)
-    try { localStorage.setItem('workout-graph-cache-v1', JSON.stringify({ backup: buildBackupPayload(), savedAt: Date.now() })); } catch (err) { /* ignore */ }
-  });
-
   const importFileInput = document.getElementById('importFile');
   document.getElementById('importJsonBtn').onclick = () => {
     importFileInput.click();
@@ -5111,7 +5091,7 @@
   updateExercisePicker();
   applyLayout();
   renderThemeSwatches();
-  navigateTo(({ '#history': 'history', '#config': 'config', '#skills': 'skills' })[location.hash] || 'home');
+  navigateTo(({ '#history': 'history', '#progress': 'history', '#config': 'config', '#skills': 'skills' })[location.hash] || 'home');
   restoreSession();
   render();
   // the graph page's "Recalculate PRs" opens this page hidden with #recalc and waits for the answer

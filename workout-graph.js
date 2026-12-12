@@ -78,19 +78,6 @@
   // readiness once our listener is live; the opener also does a short delayed
   // push on its side to cover the case where this window was already open (no
   // reload, so no fresh "ready" announcement would otherwise be sent).
-  window.addEventListener('message', (ev) => {
-    if (!ev.data || ev.data.type !== 'workout-data' || !ev.data.backup) return;
-    applyBackupObject(ev.data.backup);
-    try { localStorage.setItem(GRAPH_CACHE_KEY, JSON.stringify({ backup: ev.data.backup, savedAt: Date.now() })); } catch (e) { /* ignore */ }
-    const status = document.getElementById('importStatus');
-    if (status) status.textContent = 'Synced live from the main app';
-    if (selectedExercise && !exercisesWithHistory().some(x => x.name === selectedExercise)) selectedExercise = null;
-    init();
-  });
-  if (window.opener) {
-    try { window.opener.postMessage({ type: 'graph-ready' }, '*'); } catch (e) { /* ignore */ }
-  }
-
   // Priority: (1) the main app's live keys, in case this page really is same-origin
   // with it — then it just works with zero setup; (2) this page's own remembered
   // copy of the last backup someone loaded here, so a one-time "Load backup" is
@@ -125,109 +112,14 @@
     } catch (e) { return false; }
   }
 
-  document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
-  document.getElementById('importBtnEmpty').onclick = () => document.getElementById('importFile').click();
-  document.getElementById('importFile').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const backup = JSON.parse(reader.result);
-        applyBackupObject(backup);
-        // remember it under this page's own storage so future visits don't need re-importing
-        try { localStorage.setItem(GRAPH_CACHE_KEY, JSON.stringify({ backup: backup, savedAt: Date.now() })); } catch (e2) { /* ignore */ }
-        selectedExercise = null;
-        periodOffset = 0;
-        document.getElementById('importStatus').textContent = 'Loaded "' + file.name + '" — remembered for next time';
-        init();
-      } catch (err) {
-        document.getElementById('importStatus').textContent = '';
-        alert("Could not read that file — is it a workout log backup (Export > Export backup)?");
-      }
-    };
-    reader.readAsText(file);
-  });
-
-  // ---- header menu + theme mode (mirrors the main app's settings menu) ----
-  const MODE_KEY = "workout-log-mode-v1";
-  const UNITS_KEY = "workout-log-units-v1";
-  const menuBtn = document.getElementById('menuBtn');
-  const menuPanel = document.getElementById('menuPanel');
-  menuBtn.onclick = (e) => { e.stopPropagation(); menuPanel.classList.toggle('hidden'); };
-  document.addEventListener('click', (e) => {
-    if (!menuPanel.contains(e.target) && e.target !== menuBtn && !menuBtn.contains(e.target)) menuPanel.classList.add('hidden');
-  });
-  function renderModeToggle() {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    document.querySelectorAll('#modeToggle .mode-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.mode === current);
-    });
-  }
-  // Same colour theme as the main app (chosen there, stored under the same key).
-  function applyColourTheme() { Shared.applyTheme(Shared.loadTheme(), document.documentElement.getAttribute('data-theme') || 'light'); }
-  applyColourTheme();
-  document.querySelectorAll('#modeToggle .mode-btn').forEach(btn => {
-    btn.onclick = () => {
-      document.documentElement.setAttribute('data-theme', btn.dataset.mode);
-      try { localStorage.setItem(MODE_KEY, btn.dataset.mode); } catch (e) { /* ignore */ }
-      renderModeToggle();
-      applyColourTheme();
-      if (typeof renderAll === 'function') { try { renderAll(); } catch (e) { /* charts redraw on next change */ } }
-    };
-  });
-  function loadUnits() { return Shared.loadUnits(); }
-  let unitSystem = loadUnits();
+  // ---- units and week start come from the main app's settings (read again each time the Progress page opens) ----
+  let unitSystem = Shared.loadUnits();
   let weekStart = Shared.loadWeekStart();
-  function renderUnitsToggle() {
-    document.querySelectorAll('#unitsToggle .mode-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.units === unitSystem);
-    });
-  }
-  document.querySelectorAll('#unitsToggle .mode-btn').forEach(btn => {
-    btn.onclick = () => {
-      unitSystem = btn.dataset.units;
-      try { localStorage.setItem(UNITS_KEY, unitSystem); localStorage.setItem('workout-log-prefs-ts-v1', String(Date.now())); } catch (e) { /* ignore */ }
-      renderUnitsToggle();
-      if (selectedExercise) renderAll();
-    };
-  });
-  renderUnitsToggle();
-  function renderWeekToggle() { document.querySelectorAll('#weekToggle .mode-btn').forEach(btn => btn.classList.toggle('active', +btn.dataset.week === weekStart)); }
-  document.querySelectorAll('#weekToggle .mode-btn').forEach(btn => {
-    btn.onclick = () => {
-      weekStart = +btn.dataset.week;
-      try { localStorage.setItem(Shared.WEEK_KEY, String(weekStart)); localStorage.setItem('workout-log-prefs-ts-v1', String(Date.now())); } catch (e) { /* ignore */ }
-      renderWeekToggle();
-      renderActivityHeatmap();
-      renderBalance();
-      renderStraightArm();
-      if (selectedExercise) renderAll();
-    };
-  });
-  renderWeekToggle();
-  renderModeToggle();
-
-  // Recalculate PRs: the PR rules live in the main app, so it is opened invisibly, does the work, and reports back.
+  // ---- Recalculate PRs: the main app does the work, then the graphs refresh ----
   document.getElementById('recalcPrBtn').onclick = () => {
-    const status = document.getElementById('recalcPrStatus'), btn = document.getElementById('recalcPrBtn');
-    if (location.protocol === 'file:') { status.textContent = 'This needs the hosted app, not a file opened from disk.'; return; }
-    btn.disabled = true; status.textContent = 'Recalculating…';
-    const frame = document.createElement('iframe');
-    frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
-    frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;';
-    let finished = false, timer = 0;
-    function finish(msg) { if (finished) return; finished = true; clearTimeout(timer); window.removeEventListener('message', onMsg); frame.remove(); btn.disabled = false; status.textContent = msg; }
-    function onMsg(ev) {
-      if (ev.source !== frame.contentWindow || !ev.data || ev.data.type !== 'recalc-done') return;
-      const n = ev.data.n || 0;
-      if (tryLoadFromMainAppKeys()) init(); // pick up the corrected badges
-      finish(n ? 'PR badges updated on ' + n + (n === 1 ? ' entry' : ' entries') : 'PR badges are already up to date');
-    }
-    window.addEventListener('message', onMsg);
-    timer = setTimeout(() => finish('Could not reach the main app. Open it once, then try again.'), 20000);
-    frame.src = 'workout-log-standalone.html#recalc';
-    document.body.appendChild(frame);
+    const n = window.WorkoutApp ? window.WorkoutApp.recalcPRs() : 0;
+    document.getElementById('recalcPrStatus').textContent = n ? 'PR badges updated on ' + n + (n === 1 ? ' entry' : ' entries') : 'PR badges are already up to date';
+    applyLoaded();
   };
 
   function allEntries() {
@@ -516,9 +408,9 @@
 
   // ---- workout search (filters the Workouts list; icon toggles the search row) ----
   let exerciseSearchQuery = '';
-  const exerciseSearchBtn = document.getElementById('exerciseSearchBtn');
-  const exerciseSearchRow = document.getElementById('exerciseSearchRow');
-  const exerciseSearchInput = document.getElementById('exerciseSearchInput');
+  const exerciseSearchBtn = document.getElementById('gExerciseSearchBtn');
+  const exerciseSearchRow = document.getElementById('gExerciseSearchRow');
+  const exerciseSearchInput = document.getElementById('gExerciseSearchInput');
   function setExerciseSearchOpen(open) {
     exerciseSearchRow.classList.toggle('hidden', !open);
     exerciseSearchBtn.classList.toggle('on', open);
@@ -528,7 +420,7 @@
   exerciseSearchBtn.onclick = () => setExerciseSearchOpen(exerciseSearchRow.classList.contains('hidden'));
   exerciseSearchInput.addEventListener('input', () => { exerciseSearchQuery = exerciseSearchInput.value; renderExerciseNav(); });
   exerciseSearchInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') setExerciseSearchOpen(false); });
-  document.getElementById('exerciseSearchClear').onclick = () => {
+  document.getElementById('gExerciseSearchClear').onclick = () => {
     if (exerciseSearchInput.value) { exerciseSearchInput.value = ''; exerciseSearchQuery = ''; renderExerciseNav(); exerciseSearchInput.focus(); }
     else setExerciseSearchOpen(false);
   };
@@ -1119,13 +1011,26 @@
     renderAll();
   }
 
-  if ((tryLoadFromMainAppKeys() && allEntries().length) || (tryLoadFromGraphCache() && allEntries().length)) {
-    init();
-  } else {
-    document.getElementById('emptyState').classList.remove('hidden');
-    document.getElementById('mainView').classList.add('hidden');
-    document.getElementById('activityHeatmapCard').classList.add('hidden');
-    document.getElementById('balanceCard').classList.add('hidden');
-    document.getElementById('straightCard').classList.add('hidden');
+  // ---- Progress page inside the main app: Calendar tab and Graphs tab ----
+  let progTab = 'cal';
+  function applyLoaded() {
+    if (tryLoadFromMainAppKeys() && allEntries().length) init();
+    else {
+      document.getElementById('emptyState').classList.remove('hidden');
+      document.getElementById('mainView').classList.add('hidden');
+      ['activityHeatmapCard', 'balanceCard', 'straightCard'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    }
   }
+  function showProgress(tab) {
+    if (tab) progTab = tab;
+    unitSystem = Shared.loadUnits(); weekStart = Shared.loadWeekStart();
+    document.getElementById('page-hist-cal').classList.toggle('hidden', progTab !== 'cal');
+    document.getElementById('page-hist-graphs').classList.toggle('hidden', progTab !== 'graphs');
+    document.getElementById('histTabCal').classList.toggle('on', progTab === 'cal');
+    document.getElementById('histTabGraphs').classList.toggle('on', progTab === 'graphs');
+    if (progTab === 'graphs') applyLoaded();
+  }
+  document.getElementById('histTabCal').onclick = () => showProgress('cal');
+  document.getElementById('histTabGraphs').onclick = () => showProgress('graphs');
+  window.ProgressGraphs = { show: (tab) => showProgress(tab) };
 })();

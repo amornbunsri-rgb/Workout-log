@@ -147,6 +147,7 @@
       '<button type="button" class="text-btn" id="bkPick"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Choose backup folder</button>' +
       '<button type="button" class="primary-btn" id="bkNow">Back up now</button>' +
       '<button type="button" class="text-btn" id="bkDownload"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Download a copy</button>' +
+      '<button type="button" class="text-btn" id="bkImport"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Import backup</button>' +
     '</div>' +
     '<div class="empty" id="bkStatus" style="padding:8px 0 0;"></div>' +
     '<div class="bk-list" id="bkList"></div>' +
@@ -155,7 +156,7 @@
       '<li>One file a day, named <code>workout-backup-YYYY-MM-DD.json</code>. After each backup, only the newest 5 are kept. Other files in that folder are never touched.</li>' +
       '<li>Each file is tagged <b>Auto</b> (made by the daily backup) or <b>Manual</b> (you pressed Back up now). There is one file per day, so a manual backup replaces that day\'s auto one. Files made before this tag existed show <b>Untagged</b>.</li>' +
       '<li>Backups run when you open the app (and about every 30 minutes while it stays open). If the browser asks for folder access after a restart, tap Allow.</li>' +
-      '<li>To restore, use Restore beside a file below, or Import backup in the settings menu. Restoring merges: it adds what is missing and does not overwrite.</li>' +
+      '<li>To restore, use Restore beside a file below, or Import backup on this card. Restoring merges: it adds what is missing and does not overwrite.</li>' +
       '<li>Photos and your profile picture are not in these files. Google Drive sync covers those.</li>' +
     '</ul></details>';
   var anchor = document.getElementById('pfSync');
@@ -225,6 +226,7 @@
     })['catch'](function (e) { if (e && e.name !== 'AbortError') toast('Could not use that folder'); });
   };
   $('bkNow').onclick = function () { backupNow({ ask: true, manual: true }); };
+  $('bkImport').onclick = function () { document.getElementById('importFile').click(); };
   $('bkDownload').onclick = function () {
     var payload = Object.assign({ backupKind: 'manual' }, App.buildBackupPayload()); payload.exportedAt = new Date().toISOString();
     var a = document.createElement('a');

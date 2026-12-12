@@ -36,9 +36,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Progress graphs",
-      "short_name": "Graphs",
-      "url": "workout-graph.html",
+      "name": "Progress",
+      "short_name": "Progress",
+      "url": "workout-log-standalone.html#progress",
       "icons": [
         {
           "src": "icons/icon-192.png",
