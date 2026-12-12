@@ -4786,7 +4786,7 @@
     },
     refreshVariations: () => { updateMetricsSection(currentExerciseName()); renderModifiers(); },
     listExercisesForVariations: () => listExercisesForVariations(),
-    setCustomVariations: (cat, name, list) => setCustomVariations(cat, name, list),
+    setCustomVariations: (cat, name, list, oneSided) => setCustomVariations(cat, name, list, oneSided),
     planMerge: (c, n, t, v) => planMerge(c, n, t, v),
     applyMerge: (c, n, t, v) => applyMerge(c, n, t, v),
     snapshotForUndo: () => snapshotForUndo(),

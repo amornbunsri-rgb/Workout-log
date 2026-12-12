@@ -35,11 +35,16 @@
 
 <header>
   <div class="header-left">
-    <button type="button" id="profileBtn" class="profile-btn" aria-label="Profile" title="Profile"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
     <span class="date-wrap">
-          <button type="button" id="headerDateBtn" class="date-btn" aria-label="Pick a date"></button>
-          <input type="date" id="dateInput" class="hidden-date-input" />
-        </span>
+      <button type="button" id="headerDateBtn" class="date-btn" aria-label="Pick a date"></button>
+      <input type="date" id="dateInput" class="hidden-date-input" />
+    </span>
+    <button type="button" id="profileBtn" class="profile-btn" aria-label="Profile" title="Profile"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
+      <button type="button" class="ex-panel-trigger" id="exPanelTrigger" aria-expanded="false" aria-controls="module-exercise">
+        <span class="ex-panel-trigger-label">Exercise</span>
+        <span class="ex-panel-trigger-name" id="exPanelTriggerName">Choose an exercise</span>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </button>
   </div>
   <div class="header-btns">
     <button class="menu-btn" id="pageNavBtn" aria-label="View progress" title="Progress"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span class="nav-label">Progress</span></button>
@@ -107,12 +112,6 @@
 
 <div id="mainContent">
   <div class="page" id="page-home">
-
-  <button type="button" class="ex-panel-trigger" id="exPanelTrigger" aria-expanded="false" aria-controls="module-exercise">
-    <span class="ex-panel-trigger-label">Exercise</span>
-    <span class="ex-panel-trigger-name" id="exPanelTriggerName">Choose an exercise</span>
-    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-  </button>
 
   <div class="module ex-panel" id="module-exercise" aria-hidden="true">
     <div class="ex-panel-handle">
