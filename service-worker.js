@@ -5,13 +5,13 @@
      saved copy, because those files never change for a given version.
    - Everything else (Google sign-in, Drive) goes straight to the network and is never touched.
    There is no version number to bump when you edit your files. Only edit APP_FILES if you add or rename one. */
-const APP_CACHE = 'workout-app-v2';
+const APP_CACHE = 'workout-app-v3';
 const CDN_CACHE = 'workout-cdn-v3'; // v3: adds Barlow Condensed (Google Fonts)
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_FILES = [
   './', 'index.html', 'workout-log-standalone.html', 'workout-log-style.css',
-  'workout-shared.js', 'workout-log.js', 'workout-graph.js', 'workout-tools.js', 'workout-extras.js', 'workout-library.js',
+  'workout-shared.js', 'workout-log.js', 'workout-graph.js', 'fit-parser.js', 'workout-tools.js', 'workout-extras.js', 'workout-library.js',
   'workout-library.json', 'workout-routines.js', 'workout-profile.js', 'workout-backup.js', 'workout-variations.js', 'workout-pwa.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png'
 ];

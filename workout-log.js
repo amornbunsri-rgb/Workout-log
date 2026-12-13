@@ -3922,6 +3922,27 @@
       if (entry.elevation != null) addPill(`↑ ${round2(mToDisplay(entry.elevation))}${elevationUnitLabel()}`);
       if (entry.timeMinutes != null) addPill(formatDuration(entry.timeMinutes));
       div.appendChild(distRow);
+      if (entry.avgHr != null || entry.calories != null || entry.cadence != null) {
+        const vitals = document.createElement('div');
+        vitals.className = 'entry-sets';
+        const vp = t => { const p = document.createElement('span'); p.className = 'set-pill'; p.textContent = t; vitals.appendChild(p); };
+        if (entry.avgHr != null) vp(`HR ${entry.avgHr}${entry.maxHr != null ? ' / ' + entry.maxHr : ''} bpm`);
+        if (entry.cadence != null) vp(`${entry.cadence} spm`);
+        if (entry.calories != null) vp(`${entry.calories} kcal`);
+        div.appendChild(vitals);
+      }
+      if (entry.laps && entry.laps.length) {
+        const lapRow = document.createElement('div');
+        lapRow.className = 'entry-sets';
+        entry.laps.forEach((l, i) => {
+          if (!(l.distance > 0) || !(l.seconds > 0)) return;
+          const p = document.createElement('span');
+          p.className = 'set-pill';
+          p.textContent = `Lap ${i + 1}: ${formatPace((l.seconds / 60) / kmToDisplay(l.distance))}/${distanceUnitLabel()}` + (l.avgHr ? ` · ${l.avgHr} bpm` : '');
+          lapRow.appendChild(p);
+        });
+        div.appendChild(lapRow);
+      }
     } else if (entry.sets && entry.sets.length) {
       const setsRow = document.createElement('div');
       setsRow.className = 'entry-sets';
@@ -4633,6 +4654,42 @@
     renderEntries();
     renderCalendar();
   };
+
+  // ---- Upload a .fit activity file (running only for now) ----
+  function importFitFile(file) {
+    if (!window.FitParser) { showToast('The file reader did not load'); return; }
+    const reader = new FileReader();
+    reader.onerror = () => showToast('Could not read that file');
+    reader.onload = () => {
+      let act = null;
+      try { act = window.FitParser.parseRun(reader.result); }
+      catch (e) { showToast(e.message || 'Could not read that file'); return; }
+      if (!act) { showToast('No running activity in that file'); return; }
+      if (categories.some(c => (data[c] || []).some(e => e.startedAt === act.startedAt))) { showToast('Already logged: same start time'); return; }
+      const res = ensureExercises([{ name: 'Running', category: 'run', isometric: false, unilateral: false }]);
+      const ref = res.refs[0];
+      if (!ref) { showToast('Could not add Running'); return; }
+      if (!data[ref.refCategory]) data[ref.refCategory] = [];
+      data[ref.refCategory].push({
+        id: String(act.startedAt), updatedAt: Date.now(), date: act.date, startedAt: act.startedAt,
+        exercise: ref.name, isometric: false, unilateral: false, notes: '', supersetId: null,
+        sets: [], attempts: [], distance: act.distance, timeMinutes: act.timeMinutes, elevation: act.elevation,
+        variation: act.variation, avgHr: act.avgHr, maxHr: act.maxHr, calories: act.calories, cadence: act.cadence,
+        laps: act.laps, source: 'fit'
+      });
+      saveData();
+      recalcPRs(ref.name);
+      const d = new Date(act.date + 'T00:00:00');
+      calViewDate = new Date(d.getFullYear(), d.getMonth(), 1);
+      expandedWeeks.add(getWeekStart(act.date));
+      renderEntries(); renderCalendar();
+      showToast(`Added run: ${round2(kmToDisplay(act.distance))} ${distanceUnitLabel()}, ${act.laps.length} laps`);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+  const fitFileInput = document.getElementById('fitFile');
+  document.getElementById('fitUploadBtn').onclick = () => fitFileInput.click();
+  fitFileInput.onchange = () => { const f = fitFileInput.files[0]; fitFileInput.value = ''; if (f) importFitFile(f); };
 
   // ---- Export / Import ----
   // the Excel library is large, so it is only fetched the first time you export (the service worker keeps a copy for offline use)
