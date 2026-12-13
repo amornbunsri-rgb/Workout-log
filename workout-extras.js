@@ -11,13 +11,14 @@
   if (!App || !header) return;
 
   var KEY = 'workout-log-holdtimer-v1';
-  var cfg = { prep: 5, rest: 90, autoRest: false };
+  var cfg = { prep: 5, rest: 90, autoRest: false, pos: null };
   try {
     var sv = JSON.parse(localStorage.getItem(KEY));
     if (sv) {
       if ([0, 3, 5, 10, 15].indexOf(+sv.prep) >= 0) cfg.prep = +sv.prep;
       if (+sv.rest >= 10 && +sv.rest <= 600) cfg.rest = +sv.rest;
       cfg.autoRest = !!sv.autoRest;
+      if (sv.pos && isFinite(sv.pos.left) && isFinite(sv.pos.top)) cfg.pos = { left: +sv.pos.left, top: +sv.pos.top };
     }
   } catch (e) { /* defaults */ }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ } }
@@ -55,7 +56,7 @@
   bar.setAttribute('role', 'dialog');
   bar.setAttribute('aria-label', 'Hold and rest timer');
   bar.innerHTML =
-    '<div class="hold-head"><span id="hbPhase">Timer</span><button type="button" class="tools-close" id="hbClose" aria-label="Close" title="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>' +
+    '<div class="hold-head"><span class="tools-grip" aria-hidden="true" title="Drag to move"><i class="fa-solid fa-grip-vertical"></i></span><span id="hbPhase">Timer</span><button type="button" class="tools-close" id="hbClose" aria-label="Close" title="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>' +
     '<div class="hold-time" id="hbTime">0:00</div>' +
     '<div class="hold-sub" id="hbSub"></div>' +
     '<div class="hold-actions"><button type="button" class="hold-primary" id="hbMain">Start</button><button type="button" id="hbAlt">Skip</button></div>' +
@@ -141,7 +142,7 @@
   var info = { isometric: false, distance: false };
   function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60); }
   function isOpen() { return !bar.classList.contains('hidden'); }
-  function open() { bar.classList.remove('hidden'); render(); }
+  function open() { bar.classList.remove('hidden'); applyPos(); render(); }
   function ensureTick() { if (!timer) timer = setInterval(tick, 100); }
   function stopTick() { if (timer) { clearInterval(timer); timer = 0; } }
   function toIdle(msg) { phase = 'idle'; note = msg || ''; stopTick(); render(); }
@@ -184,11 +185,21 @@
       }
       if (now >= tEnd) {
         if (phase === 'prep') startHold();
-        else { beep(1200, 0.18); beep(1200, 0.18, 0.28); beep(1500, 0.3, 0.56); buzz([200, 100, 200]); var nx = target(false); toIdle('Rest done' + (nx ? ' · next: ' + nx.label : '')); }
+        else { startAlarm(); var nx = target(false); toIdle('Rest done' + (nx ? ' · next: ' + nx.label : '')); }
         return;
       }
     }
     render();
+  }
+
+  // ---------- alarm: repeats until you tap anywhere ----------
+  var alarmId = 0;
+  function stopAlarm() { if (alarmId) { clearInterval(alarmId); alarmId = 0; } }
+  function startAlarm() {
+    stopAlarm();
+    function ring() { beep(1200, 0.18); beep(1200, 0.18, 0.28); beep(1500, 0.3, 0.56); buzz([200, 100, 200]); }
+    ring(); alarmId = setInterval(ring, 1600);
+    document.addEventListener('pointerdown', stopAlarm, { once: true, capture: true });
   }
 
   // ---------- drawing ----------
@@ -228,7 +239,31 @@
     else if (phase === 'hold') stopHold(true);
     else if (phase === 'rest') tEnd += 15000;
   };
-  $('hbClose').onclick = function () { if (phase !== 'idle') toIdle(''); bar.classList.add('hidden'); render(); };
+  // drag by the header; close = minimise (a running timer stays in the top bar)
+  var drag = null, head = bar.querySelector('.hold-head');
+  function applyPos() {
+    if (!cfg.pos) { bar.style.left = bar.style.top = ''; bar.style.right = bar.style.bottom = ''; bar.style.transform = ''; return; }
+    var w = bar.offsetWidth, h = bar.offsetHeight;
+    cfg.pos.left = Math.max(6, Math.min(cfg.pos.left, window.innerWidth - w - 6));
+    cfg.pos.top = Math.max(6, Math.min(cfg.pos.top, window.innerHeight - h - 6));
+    bar.style.left = cfg.pos.left + 'px'; bar.style.top = cfg.pos.top + 'px';
+    bar.style.right = 'auto'; bar.style.bottom = 'auto'; bar.style.transform = 'none';
+  }
+  head.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button')) return;
+    var r = bar.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    head.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  head.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    cfg.pos = { left: e.clientX - drag.dx, top: e.clientY - drag.dy }; applyPos();
+  });
+  function endDrag(e) { if (drag && e.pointerId === drag.id) { drag = null; save(); } }
+  head.addEventListener('pointerup', endDrag);
+  head.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', applyPos);
+  $('hbClose').onclick = function () { bar.classList.add('hidden'); render(); };
   btn.onclick = function () { if (isOpen()) bar.classList.add('hidden'); else open(); };
 
   // rest timer after each set: starts when a set value is committed (not while a hold is being timed here)

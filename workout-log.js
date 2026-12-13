@@ -1657,11 +1657,12 @@
   }
 
   // ---- All-exercises list (config page): every exercise, any category, sortable ----
-  const EX_SORT_MODES = ['alphabetical', 'category', 'newest'];
+  const EX_SORT_MODES = ['alphabetical', 'category', 'newest', 'mostused'];
   const EX_SORT_META = {
     alphabetical: { icon: 'fa-arrow-down-a-z', label: 'A–Z' },
     category: { icon: 'fa-tags', label: 'Category' },
-    newest: { icon: 'fa-clock-rotate-left', label: 'Newest' }
+    newest: { icon: 'fa-clock-rotate-left', label: 'Newest' },
+    mostused: { icon: 'fa-chart-simple', label: 'Most used' }
   };
   let exListSort = loadSort('workout-log-sort-ex-v1', EX_SORT_MODES, 'alphabetical');
   function updateExSortBtn() {
@@ -1692,6 +1693,10 @@
         const catDiff = categories.indexOf(a.cat) - categories.indexOf(b.cat);
         return catDiff !== 0 ? catDiff : a.exObj.name.localeCompare(b.exObj.name);
       });
+    } else if (exListSort === 'mostused') {
+      const uses = {};
+      categories.forEach(c => (data[c] || []).forEach(e => { uses[e.exercise] = (uses[e.exercise] || 0) + 1; }));
+      all.sort((a, b) => (uses[b.exObj.name] || 0) - (uses[a.exObj.name] || 0) || a.exObj.name.localeCompare(b.exObj.name));
     } else all.sort((a, b) => a.exObj.name.localeCompare(b.exObj.name));
     listEl.innerHTML = '';
     if (!all.length) {
@@ -4175,7 +4180,11 @@
     renderEntries();
   };
   document.getElementById('calToday').onclick = () => {
-    calViewDate = new Date();
+    const now = new Date();
+    calViewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    selectedCalDate = toISODate(now.getFullYear(), now.getMonth(), now.getDate());
+    dateInput.value = selectedCalDate;
+    updateHeaderDateDisplay();
     renderCalendar();
     renderEntries();
   };
@@ -4639,7 +4648,7 @@
     });
     return xlsxPromise;
   }
-  document.getElementById('exportXlsxBtn').onclick = () => {
+  const exportExcel = () => {
     showToast('Preparing the Excel file…');
     loadXlsx().then(exportXlsx, () => showToast('Could not load the Excel library. Check your connection and try again.'));
   };
@@ -4751,6 +4760,7 @@
     refreshAfterRefile: () => { renderBlockSelect(); updateExercisePicker(); render(); },
     importBackupText: (text, opts) => importBackupText(text, opts),
     showToast: (msg) => showToast(msg),
+    exportExcel: () => exportExcel(),
     registerBackupPart: (key, part) => { backupParts[key] = part; },
     addSkillTemplates: (t) => addSkillTemplates(t),
     ensureExercises: (items) => ensureExercises(items),
@@ -4819,20 +4829,6 @@
     }
   };
 
-  document.getElementById('exportJsonBtn').onclick = () => {
-    const payload = buildBackupPayload();
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const stamp = timestampForFilename();
-    a.href = url;
-    a.download = `workout-log-backup-${stamp}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    menuPanel.classList.add('hidden');
-  };
 
   // Auto-carries the current data to the graph page over postMessage instead of
   // requiring a manual export + "Load backup" import there. Two paths, both harmless
@@ -4851,10 +4847,6 @@
     }
   });
   const importFileInput = document.getElementById('importFile');
-  document.getElementById('importJsonBtn').onclick = () => {
-    importFileInput.click();
-    menuPanel.classList.add('hidden');
-  };
   importFileInput.onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -4894,7 +4886,7 @@
             const merged = (exerciseLists[c] || []).slice();
             incomingEx.forEach(ex => {
               const hit = merged.find(e => e.name.toLowerCase() === ex.name.toLowerCase());
-              if (hit) { if (Array.isArray(ex.variations) && ex.variations.length) hit.variations = Array.from(new Set((hit.variations || []).concat(ex.variations))); } // variation lists add up
+              if (hit) { if (Array.isArray(ex.variations) && ex.variations.length) hit.variations = Array.from(new Set((hit.variations || []).concat(ex.variations))); if (Array.isArray(ex.oneSided) && ex.oneSided.length) hit.oneSided = Array.from(new Set((hit.oneSided || []).concat(ex.oneSided))); } // variation lists and one-sided flags add up
               else if (!exRemovedAfter(ex)) merged.push(ex);
             });
             exerciseLists[c] = merged;

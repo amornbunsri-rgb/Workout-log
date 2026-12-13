@@ -78,6 +78,24 @@
     return n === 0 && !(p.bodyweight || []).length && !(p.skills || []).length;
   }
 
+  // one builder for the daily file, the manual Export and the Excel file's source: same content everywhere
+  function buildPayload(kind) {
+    var p = Object.assign({ backupKind: kind }, App.buildBackupPayload());
+    p.exportedAt = new Date().toISOString();
+    return p;
+  }
+  function stampNow() {
+    var d = new Date(), z = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes());
+  }
+  function saveFile(name, obj) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
   var busy = false, needsPermission = false, lastError = '';
   // opts: { ask: bool (may show the browser's permission prompt), manual: bool, date: 'YYYY-MM-DD' (tests) }
   function backupNow(opts) {
@@ -89,12 +107,10 @@
       return permission(root, !!opts.ask).then(function (ok) {
         if (!ok) { needsPermission = true; return false; }
         needsPermission = false;
-        var payload = App.buildBackupPayload();
+        var payload = buildPayload(opts.manual ? 'manual' : 'auto');
         if (isEmpty(payload)) {
           if (opts.manual) toast('Nothing to back up yet'); return false;
         }
-        payload = Object.assign({ backupKind: opts.manual ? 'manual' : 'auto' }, payload); // kind goes first so it can be read cheaply
-        payload.exportedAt = new Date().toISOString();
         var day = opts.date || todayISO();
         return resolveDir(root).then(function (dir) {
           return dir.getFileHandle(PREFIX + day + '.json', { create: true }).then(function (fh) {
@@ -116,6 +132,82 @@
       if (opts.manual) toast(lastError);
       return false;
     }).then(function (ok) { busy = false; render(); return ok; });
+  }
+
+  // ---------------- manual export: tick what goes in the file (photos and the look are never included) ----------------
+  var EXPORT_GROUPS = [
+    { id: 'workouts', label: 'Workout entries' },
+    { id: 'exercises', label: 'Exercises and variations' },
+    { id: 'equipment', label: 'Equipment' },
+    { id: 'blocks', label: 'Blocks' },
+    { id: 'plans', label: 'Plans and My program (with progress)' },
+    { id: 'skills', label: 'Skill progressions' },
+    { id: 'bodyweight', label: 'Bodyweight' },
+    { id: 'measurements', label: 'Measurements' },
+    { id: 'goals', label: 'Goals' },
+    { id: 'routines', label: 'Own warm-ups and stretches' },
+    { id: 'layout', label: 'Section layout' },
+    { id: 'settings', label: 'Units, week start and other settings' }
+  ];
+  function pickParts(full, chosen) {
+    var has = function (k) { return chosen.indexOf(k) >= 0; }, p = full.parts || {}, keep = {}, out = {};
+    out.backupKind = full.backupKind; out.weightsInKg = full.weightsInKg; out.exportedAt = full.exportedAt;
+    if (has('workouts')) { out.data = full.data; out.deleted = full.deleted; } else out.data = {};
+    if (has('exercises')) { out.lists = full.lists; out.removedExercises = full.removedExercises; }
+    if (has('equipment')) out.equipment = full.equipment;
+    if (has('blocks')) out.blocks = full.blocks;
+    if (has('skills')) out.skills = full.skills;
+    if (has('bodyweight')) out.bodyweight = full.bodyweight;
+    if (has('layout')) out.layout = full.layout;
+    if (has('plans')) { keep.planProgress = p.planProgress; keep.myProgram = p.myProgram; }
+    if (has('measurements')) keep.measurements = p.measurements;
+    if (has('goals')) keep.goals = p.goals;
+    if (has('routines')) keep.customRoutines = p.customRoutines;
+    if (has('settings')) keep.prefs = p.prefs;
+    out.parts = keep;
+    return out;
+  }
+  function chooseExport() {
+    var ov = document.getElementById('bkExportOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'bkExportOverlay'; ov.className = 'modal-overlay hidden';
+      ov.innerHTML = '<div class="modal-box">' +
+        '<div class="section-label">Export backup</div>' +
+        '<div class="empty" style="padding:6px 0 4px;">Tick what goes in the file. Photos and the look (background, glass) are never included.</div>' +
+        '<div id="bkExportList"></div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" id="bkExportAll">Select none</button>' +
+          '<button type="button" id="bkExportCancel">Cancel</button>' +
+          '<button type="button" id="bkExportGo">Save</button>' +
+        '</div></div>';
+      document.body.appendChild(ov);
+      var boxes = function () { return Array.prototype.slice.call(document.querySelectorAll('#bkExportList input')); };
+      var syncAll = function () {
+        var all = boxes().every(function (x) { return x.checked; });
+        document.getElementById('bkExportAll').textContent = all ? 'Select none' : 'Select all';
+      };
+      document.getElementById('bkExportList').onchange = syncAll;
+      document.getElementById('bkExportAll').onclick = function () {
+        var target = !boxes().every(function (x) { return x.checked; });
+        boxes().forEach(function (x) { x.checked = target; });
+        syncAll();
+      };
+      document.getElementById('bkExportCancel').onclick = function () { ov.classList.add('hidden'); };
+      document.getElementById('bkExportGo').onclick = function () {
+        var chosen = boxes().filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+        if (!chosen.length) { toast('Tick at least one thing'); return; }
+        saveFile(PREFIX + stampNow() + '.json', pickParts(buildPayload('manual'), chosen));
+        ov.classList.add('hidden');
+        toast('Backup file saved');
+      };
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.add('hidden'); });
+    }
+    document.getElementById('bkExportList').innerHTML = EXPORT_GROUPS.map(function (g) {
+      return '<label class="lib-opt"><input type="checkbox" value="' + g.id + '" checked /> ' + esc(g.label) + '</label>';
+    }).join('');
+    document.getElementById('bkExportAll').textContent = 'Select none';
+    ov.classList.remove('hidden');
   }
 
   // ---------------- when to run ----------------
@@ -143,11 +235,11 @@
     '<div class="section-label-row"><div class="section-label">Automatic backup</div></div>' +
     '<div class="empty" style="padding:0 0 8px;" id="bkInfo"></div>' +
     '<label class="lib-opt" id="bkEnabledRow"><input type="checkbox" id="bkEnabled" /> Back up automatically once a day</label>' +
-    '<div class="bk-actions">' +
-      '<button type="button" class="text-btn" id="bkPick"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Choose backup folder</button>' +
+    '<div class="bk-actions" id="bkActions">' +
+      '<button type="button" class="text-btn" id="bkPick"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Backup folder</button>' +
       '<button type="button" class="primary-btn" id="bkNow">Back up now</button>' +
-      '<button type="button" class="text-btn" id="bkDownload"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Download a copy</button>' +
-      '<button type="button" class="text-btn" id="bkImport"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Import backup</button>' +
+      '<button type="button" class="text-btn" id="bkDownload"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Export</button>' +
+      '<button type="button" class="text-btn" id="bkImport"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Import</button>' +
     '</div>' +
     '<div class="empty" id="bkStatus" style="padding:8px 0 0;"></div>' +
     '<div class="bk-list" id="bkList"></div>' +
@@ -156,7 +248,7 @@
       '<li>One file a day, named <code>workout-backup-YYYY-MM-DD.json</code>. After each backup, only the newest 5 are kept. Other files in that folder are never touched.</li>' +
       '<li>Each file is tagged <b>Auto</b> (made by the daily backup) or <b>Manual</b> (you pressed Back up now). There is one file per day, so a manual backup replaces that day\'s auto one. Files made before this tag existed show <b>Untagged</b>.</li>' +
       '<li>Backups run when you open the app (and about every 30 minutes while it stays open). If the browser asks for folder access after a restart, tap Allow.</li>' +
-      '<li>To restore, use Restore beside a file below, or Import backup on this card. Restoring merges: it adds what is missing and does not overwrite.</li>' +
+      '<li>To restore, use Restore beside a file below, or Import on this card. Restoring merges: it adds what is missing and does not overwrite.</li>' +
       '<li>Photos and your profile picture are not in these files. Google Drive sync covers those.</li>' +
     '</ul></details>';
   var anchor = document.getElementById('pfSync');
@@ -227,15 +319,14 @@
   };
   $('bkNow').onclick = function () { backupNow({ ask: true, manual: true }); };
   $('bkImport').onclick = function () { document.getElementById('importFile').click(); };
-  $('bkDownload').onclick = function () {
-    var payload = Object.assign({ backupKind: 'manual' }, App.buildBackupPayload()); payload.exportedAt = new Date().toISOString();
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    a.download = PREFIX + todayISO() + '.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-  };
+  $('bkDownload').onclick = function () { chooseExport(); };
   new MutationObserver(function () { if (!sheet.classList.contains('hidden')) render(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+
+  var xls = document.createElement('button');
+  xls.type = 'button'; xls.id = 'bkXls'; xls.className = 'text-btn';
+  xls.innerHTML = '<i class="fa-solid fa-file-excel" aria-hidden="true"></i> Excel (XLS)';
+  xls.onclick = function () { App.exportExcel(); };
+  $('bkActions').appendChild(xls);
 
   window.WorkoutBackup = { backupNow: backupNow, store: store, state: state, KEEP: KEEP };
   render();

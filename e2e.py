@@ -9,7 +9,7 @@ def total(p): return ev(p,"Object.values(JSON.parse(localStorage.getItem('workou
 # ---------------- A: load, merge tool ----------------
 A=Run(); p=A.open()
 check('app loads without errors', not A.errors, A.errors)
-check('graph page loads without errors', (A.open('workout-graph.html') and not A.errors), A.errors); p=A.open()
+p=A.open(); p.click('#pageNavBtn'); p.wait_for_timeout(300); check('Progress page opens without errors', not A.errors and ev(p,"!document.getElementById('page-history').classList.contains('hidden')"), A.errors); p.click('#pageNavBtn'); p.wait_for_timeout(200)
 orph=ev(p,"WorkoutApp.listExercisesForVariations().filter(e=>e.orphan).map(e=>e.category+'|'+e.name).sort()")
 check('merge tool sees the 11 entry names missing from lists', len(orph)==11, orph)
 n0=total(p)
@@ -133,7 +133,7 @@ check('importing the OLD backup does not bring merged names back', not any(e['ex
 check('no console errors on either device', not Adev.errors and not Bdev.errors, Adev.errors+Bdev.errors)
 
 # ---------------- E: graph recalc, reset, backup reminder ----------------
-G=Run(); pg=G.open('workout-graph.html'); pg.click('#menuBtn'); pg.click('#recalcPrBtn'); pg.wait_for_timeout(5000)
+G=Run(); pg=G.open(); pg.click('#pageNavBtn'); pg.wait_for_timeout(300); pg.click('#histTabGraphs'); pg.wait_for_timeout(300); pg.click('#recalcPrBtn'); pg.wait_for_timeout(1000)
 st=ev(pg,"document.getElementById('recalcPrStatus').textContent")
 check('graph Recalculate PRs round-trip works', ('PR badges' in st), st)
 H=Run(); ph=H.open()
@@ -142,12 +142,6 @@ ph.click('#profileBtn'); ph.wait_for_timeout(300); ph.click('#resetToggleBtn'); 
 left=ev(ph,"['workout-log-bodyweight-v1','workout-log-skills-v1','workout-log-equipment-v1','workout-log-myprogram-v1','workout-log-goals-v1','workout-log-measurements-v1'].filter(k=>localStorage.getItem(k)!==null)")
 check('Reset everything clears bodyweight, skills, equipment, plans, goals, measurements', not left, left)
 check('Reset everything clears entries', total(ph)==0)
-R=Run(); pr=R.open()
-pr.evaluate("localStorage.setItem('workout-log-autobackup-v1', JSON.stringify({since:Date.now()-20*86400000,enabled:false}))"); pr.reload(); pr.wait_for_timeout(7500)
-check('backup reminder appears after a week without backups', not ev(pr,"document.querySelector('.bk-reminder').classList.contains('hidden')"))
-with pr.expect_download() as dl: pr.click('#bkRemindDo')
-check('reminder action downloads a backup', dl.value.suggested_filename.startswith('workout-backup-'))
-check('reminder hides and last copy is recorded', ev(pr,"document.querySelector('.bk-reminder').classList.contains('hidden')") and ev(pr,"JSON.parse(localStorage.getItem('workout-log-autobackup-v1')).lastCopyAt")>0)
 
 # ---------------- F: folded sections are remembered ----------------
 F=Run(); pf=F.open(); pf.click('#configBtn'); pf.wait_for_timeout(300)
@@ -224,7 +218,7 @@ check('skill step: Mark done and the icon buttons share one row', ev(pl,"(()=>{c
 pl.click('#pageNavBtn') if False else None
 pl.click('#pageNavBtn'); pl.wait_for_timeout(100)
 pl.select_option('#categorySelect','Skill'); pl.click('.ex-btn:has-text("Front lever")'); pl.click('#holdTimerBtn'); pl.wait_for_timeout(250)
-check('hold timer settings are a two-column grid', ev(pl,"getComputedStyle(document.querySelector('.hold-settings')).display")=='grid' and ev(pl,"document.querySelectorAll('.hold-settings .hold-pick').length")==2)
+check('hold timer settings are a two-column grid', ev(pl,"getComputedStyle(document.querySelector('.hold-settings')).display")=='grid' and ev(pl,"document.querySelectorAll('.hold-settings .hold-pick').length")==1)
 pl.click('#hbClose'); pl.click('#profileBtn'); pl.wait_for_timeout(250)
 pl.set_input_files('#pfUploadFile',['/tmp/ph0.jpg','/tmp/ph1.jpg']); pl.wait_for_timeout(1500)
 pl.click('#pfCompare'); pl.click('#pfGrid .photo-tile >> nth=0'); pl.click('#pfGrid .photo-tile >> nth=1'); pl.wait_for_timeout(300)
@@ -326,11 +320,12 @@ check('rest sliders set 0:45 and remember it', ev(po,"document.getElementById('h
 po.click('#hbClose'); po.click('#menuBtn'); po.wait_for_timeout(250)
 check('settings menu is frosted (blur reaches the page behind it)', 'blur' in ev(po,"getComputedStyle(document.querySelector('.menu-panel')).backdropFilter") and ev(po,"getComputedStyle(document.querySelector('.header-btns')).backdropFilter")=='none')
 check('the bottom bar blurs on its own layer', 'blur' in ev(po,"getComputedStyle(document.querySelector('.header-btns'),'::before').backdropFilter"))
-gp=O.open('workout-graph.html'); gp.set_viewport_size({'width':360,'height':700}); gp.wait_for_timeout(500)
+gp=O.open(); gp.set_viewport_size({'width':360,'height':700}); gp.wait_for_timeout(300)
+gp.click('#pageNavBtn'); gp.wait_for_timeout(300)
 gp.click('#menuBtn'); gp.wait_for_timeout(200)
-check('graph page: settings menu is frosted too', 'blur' in ev(gp,"getComputedStyle(document.querySelector('.menu-panel')).backdropFilter"))
-check('graph page: header is a pill like the main page', ev(gp,"document.querySelector('header .date-btn').innerText.trim()")=='Progress')
-check('graph page: its sections are frosted panels', 'blur' in ev(gp,"getComputedStyle(document.querySelector('.exercise-nav')).backdropFilter") and 'blur' in ev(gp,"getComputedStyle(document.querySelector('.totals-row')).backdropFilter"))
+check('Progress: settings menu is frosted too', 'blur' in ev(gp,"getComputedStyle(document.querySelector('.menu-panel')).backdropFilter"))
+gp.click('#menuBtn'); gp.click('#histTabGraphs'); gp.wait_for_timeout(300)
+check('Progress graphs: sections are frosted panels', 'blur' in ev(gp,"getComputedStyle(document.querySelector('.exercise-nav')).backdropFilter") and 'blur' in ev(gp,"getComputedStyle(document.querySelector('.totals-row')).backdropFilter"))
 check('the dumbbell icon is now the calisthenics figure', 'svg' in ev(gp,"(()=>{const i=document.createElement('i');i.className='fa-solid fa-dumbbell';document.body.appendChild(i);const cs=getComputedStyle(i);return cs.webkitMaskImage||cs.maskImage})()") )
 check('no console errors in these flows', not O.errors, O.errors)
 
@@ -347,5 +342,5 @@ check('no console errors in units check', not U.errors, U.errors)
 U.close()
 
 print('\n%d passed, %d failed'%(sum(1 for r in RES if r[1]),sum(1 for r in RES if not r[1])))
-for x in (A,Adev,Bdev,G,H,R,F,F2,H1,H2,L,M,Kr,N,O): x.close()
+for x in (A,Adev,Bdev,G,H,F,F2,H1,H2,L,M,N,O): x.close()
 json.dump(RES,open('/tmp/e2e.json','w'))

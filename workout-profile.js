@@ -148,7 +148,6 @@
           '<li>Paste the client ID above. It only works from an http(s) address, not from a file opened directly from disk.</li></ol>' +
           '<p>Sync merges both ways. Workouts deleted on one device can come back on the next merge-sync; use <b>Overwrite Drive</b> to make Drive match this device.</p></details>' +
       '</div>' +
-      '<div class="module"><div class="section-label-row"><div class="section-label">Export &amp; import</div></div><div id="pfDataSlot"></div></div>' +
       '<div class="module"><div class="section-label-row"><div class="section-label">Reset</div></div><div id="pfResetSlot"></div></div>' +
     '</div>' +
     '<input type="file" id="pfAvatarFile" accept="image/*" class="hidden" />' +
@@ -430,9 +429,6 @@
   // the Reset section moved here from the settings menu (the main script already wired its buttons by id)
   var resetBtn = document.getElementById('resetToggleBtn');
   if (resetBtn && resetBtn.closest('.collapsible')) $('pfResetSlot').appendChild(resetBtn.closest('.collapsible'));
-  // the Excel / backup export and import buttons moved here from the settings menu (their handlers are attached by id)
-  var dataRow = document.querySelector('#menuPanel .menu-icon-row');
-  if (dataRow) $('pfDataSlot').appendChild(dataRow);
 
   var bwModule = document.getElementById('module-config-bodyweight');
   if (bwModule) {

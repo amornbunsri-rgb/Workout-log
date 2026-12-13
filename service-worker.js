@@ -1,16 +1,16 @@
 /* Service worker for the workout log PWA.
    - The app's own files: network first (so an update shows up as soon as you are online), falling back to the
      saved copy after 4 seconds or when offline. Every successful load refreshes the saved copy.
-   - Chart.js, Font Awesome and the Excel library from cdnjs: saved the first time and then served from the
+   - Chart.js, Font Awesome and the Excel library from cdnjs, and Barlow Condensed from Google Fonts: saved the first time and then served from the
      saved copy, because those files never change for a given version.
    - Everything else (Google sign-in, Drive) goes straight to the network and is never touched.
    There is no version number to bump when you edit your files. Only edit APP_FILES if you add or rename one. */
-const APP_CACHE = 'workout-app-v1';
-const CDN_CACHE = 'workout-cdn-v2'; // v2: only Font Awesome 6.5.1 is kept now
+const APP_CACHE = 'workout-app-v2';
+const CDN_CACHE = 'workout-cdn-v3'; // v3: adds Barlow Condensed (Google Fonts)
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_FILES = [
-  './', 'index.html', 'workout-log-standalone.html', 'workout-graph.html', 'workout-log-style.css',
+  './', 'index.html', 'workout-log-standalone.html', 'workout-log-style.css',
   'workout-shared.js', 'workout-log.js', 'workout-graph.js', 'workout-tools.js', 'workout-extras.js', 'workout-library.js',
   'workout-library.json', 'workout-routines.js', 'workout-profile.js', 'workout-backup.js', 'workout-variations.js', 'workout-pwa.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png'
@@ -21,6 +21,21 @@ const CDN_ASSETS = [
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'
 ];
 const CDN_HOST = 'cdnjs.cloudflare.com';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap';
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+async function cacheFonts(cache) {
+  const res = await fetch(FONT_CSS, { mode: 'cors', credentials: 'omit' });
+  if (!res.ok) throw new Error('font css ' + res.status);
+  const css = await res.text();
+  // a plain copy works whatever mode the page asks for (the page loads this stylesheet without cors)
+  await cache.put(FONT_CSS, new Response(css, { headers: { 'Content-Type': 'text/css' } }));
+  const files = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)].map(m => m[1]);
+  await Promise.allSettled(files.map(async f => {
+    const r = await fetch(f, { mode: 'cors', credentials: 'omit' });
+    if (r.ok) await cache.put(f, r);
+  }));
+}
 
 async function cacheCdnAsset(cache, url) {
   const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -43,6 +58,7 @@ self.addEventListener('install', event => {
     await Promise.allSettled(APP_FILES.map(f => app.add(new Request(f, { cache: 'reload' }))));
     const cdn = await caches.open(CDN_CACHE);
     await Promise.allSettled(CDN_ASSETS.map(u => cacheCdnAsset(cdn, u)));
+    await cacheFonts(cdn).catch(() => {});
     await self.skipWaiting();
   })());
 });
@@ -87,10 +103,21 @@ async function cdnCacheFirst(event) {
   return res;
 }
 
+async function fontCacheFirst(event) {
+  const req = event.request;
+  const cache = await caches.open(CDN_CACHE);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok || res.type === 'opaque') cache.put(req.url, res.clone()).catch(() => {});
+  return res;
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) { event.respondWith(networkFirst(event)); return; }
   if (url.hostname === CDN_HOST) { event.respondWith(cdnCacheFirst(event)); return; }
+  if (FONT_HOSTS.includes(url.hostname)) { event.respondWith(fontCacheFirst(event)); return; }
 });

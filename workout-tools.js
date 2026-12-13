@@ -47,6 +47,21 @@
     o.start(when); o.stop(when + dur + 0.02);
   }
 
+  // ---------- alarm: repeats until you tap anywhere ----------
+  var alarmId = 0;
+  function stopAlarm() { if (alarmId) { clearInterval(alarmId); alarmId = 0; } }
+  function startAlarm() {
+    stopAlarm();
+    function ring() {
+      if (!ensureAudio()) return;
+      var t = ctx.currentTime + 0.05;
+      for (var i = 0; i < 3; i++) tone(1200, t + i * 0.28, 0.18, 0.5);
+      if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) { /* ignore */ } }
+    }
+    ring(); alarmId = setInterval(ring, 1600);
+    document.addEventListener('pointerdown', stopAlarm, { once: true, capture: true });
+  }
+
   // ---------- DOM ----------
   var win = document.createElement('div');
   win.className = 'tools-win hidden';
@@ -150,18 +165,18 @@
   var topBar = document.createElement('button');
   topBar.type = 'button';
   topBar.id = 'topTimerBar';
-  topBar.className = 'top-timer hidden';
+  topBar.className = 'top-timer';
   topBar.setAttribute('aria-live', 'off');
   document.body.appendChild(topBar);
   var topSources = {};
   function renderTop() {
     var keys = Object.keys(topSources);
-    if (!keys.length) { topBar.classList.add('hidden'); topBar.onclick = null; document.documentElement.classList.remove('has-top-timer'); return; }
+    if (!keys.length) { topBar.classList.remove('shown'); topBar.onclick = null; document.documentElement.classList.remove('has-top-timer'); return; }
     var s = topSources[keys[0]];
     topBar.innerHTML = '<i class="fa-solid ' + s.icon + '" aria-hidden="true"></i> <span class="top-timer-label">' + s.label + '</span> <span class="top-timer-time">' + s.text + '</span>';
     topBar.setAttribute('aria-label', s.label + ' ' + s.text + ', tap to open');
     topBar.onclick = s.open;
-    topBar.classList.remove('hidden');
+    topBar.classList.add('shown');
     document.documentElement.classList.add('has-top-timer');
   }
   function pubTop() {
@@ -220,8 +235,7 @@
   }
   function finishTimer() {
     timerRunning = false; timerLeft = 0; timerDone = true;
-    if (ensureAudio()) { var t = ctx.currentTime + 0.05; for (var i = 0; i < 3; i++) tone(1200, t + i * 0.28, 0.18, 0.5); }
-    if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) { /* ignore */ } }
+    startAlarm();
     renderTimer(); renderIndicator();
   }
   tmrStart.onclick = function () { timerRunning ? pauseTimer() : startTimer(); };
@@ -250,7 +264,7 @@
   function scheduler() {
     while (nextNote < ctx.currentTime + 0.12) {
       var accent = beatIdx === 0 && beats > 1;
-      tone(accent ? 1600 : 1000, nextNote, 0.05, accent ? 0.6 : 0.4);
+      tone(accent ? 1600 : 1000, nextNote, 0.05, accent ? 1.0 : 0.8);
       (function (i, delay) {
         setTimeout(function () { if (metRunning) pulse(i); }, Math.max(0, delay));
       })(beatIdx, (nextNote - ctx.currentTime) * 1000);
