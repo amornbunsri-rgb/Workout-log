@@ -1058,7 +1058,7 @@ html.glass .totals-row { margin-bottom: 14px; }
 
 /* ---- sticky top bar: running timer / stopwatch / rest (see workout-tools.js) ---- */
 .top-timer {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 8px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 98; display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; background: var(--accent); color: var(--on-accent);
   border: none; border-radius: 0; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 10px rgba(20, 18, 14, 0.2);
 }
@@ -1176,3 +1176,6 @@ header { align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-
 /* ---- rest window: draggable like the tools window ---- */
 .hold-head { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .hold-head:active { cursor: grabbing; }
+
+/* the running timer bar stays on top; the exercise panel starts below it */
+html.has-top-timer #module-exercise.ex-panel { top: calc(62px + env(safe-area-inset-top, 0px)); }

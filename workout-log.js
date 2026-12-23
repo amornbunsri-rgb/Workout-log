@@ -956,11 +956,13 @@
     restoreDraft(newName);
   }
   function readAttempts() {
+    // a blank attempt before a filled one counts as 0; blanks after the last filled one are left out
+    const els = [];
+    for (let i = 1; i <= numAttempts; i++) els.push(document.getElementById('attempt' + i));
+    let last = -1;
+    els.forEach((el, idx) => { if (el && el.value !== '') last = idx; });
     const vals = [];
-    for (let i = 1; i <= numAttempts; i++) {
-      const el = document.getElementById('attempt' + i);
-      if (el && el.value !== '') vals.push(Number(el.value));
-    }
+    for (let idx = 0; idx <= last; idx++) { const el = els[idx]; vals.push(el && el.value !== '' ? Number(el.value) : 0); }
     return vals;
   }
   document.getElementById('addAttemptBtn').onclick = () => {
@@ -3245,6 +3247,7 @@
       metricsLabel.textContent = 'Attempts (sec)';
       const la = name && showLast ? lastAttemptsFor(name) : null;
       for (let i = 1; i <= numAttempts; i++) { const el = document.getElementById('attempt' + i); if (el) el.placeholder = la && la[i - 1] != null ? String(la[i - 1]) : 'sec'; }
+      placeAddBtn();
       return;
     }
 
@@ -3773,6 +3776,9 @@
     const unilateral = isUnilateralExercise(name);
     const leverage = hasLeverageTag(name);
     const sets = [];
+    const filledAt = i => (setIsUni(name, i) ? (document.getElementById('left' + i).value !== '' || document.getElementById('right' + i).value !== '') : document.getElementById('set' + i).value !== '');
+    let lastFilled = 0;
+    for (let i = 1; i <= numSets; i++) if (filledAt(i)) lastFilled = i;
     for (let i = 1; i <= numSets; i++) {
       const ecc = document.getElementById('ecc' + i).value;
       const kg = (() => { const raw = document.getElementById('kg' + i).value; return raw !== '' && !isNaN(Number(raw)) ? String(kgFromInput(raw)) : raw; })();
@@ -3785,7 +3791,7 @@
       if (setIsUni(name, i)) {
         const l = document.getElementById('left' + i).value;
         const r = document.getElementById('right' + i).value;
-        if (l !== '' || r !== '') {
+        if (l !== '' || r !== '' || i <= lastFilled) {
           sets.push({
             left: l !== '' ? Number(l) : 0,
             right: r !== '' ? Number(r) : 0,
@@ -3799,7 +3805,7 @@
         }
       } else {
         const val = document.getElementById('set' + i).value;
-        if (val !== '') sets.push({ reps: Number(val), eccentric: ecc !== '' ? Number(ecc) : null, kg: kg !== '' ? Number(kg) : null, angle, equipment, variation, ...flagProps(i) });
+        if (val !== '' || i <= lastFilled) sets.push({ reps: val !== '' ? Number(val) : 0, eccentric: ecc !== '' ? Number(ecc) : null, kg: kg !== '' ? Number(kg) : null, angle, equipment, variation, ...flagProps(i) });
       }
     }
     return sets;

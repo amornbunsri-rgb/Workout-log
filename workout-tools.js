@@ -36,6 +36,17 @@
     } catch (e) { ctx = null; }
     return ctx;
   }
+  // one shared output: a little more gain plus a limiter, so the sounds are louder without distorting
+  var outBus = null;
+  function outNode() {
+    if (!outBus) {
+      outBus = ctx.createGain(); outBus.gain.value = 1.6;
+      var lim = ctx.createDynamicsCompressor();
+      lim.threshold.value = -1; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+      outBus.connect(lim); lim.connect(ctx.destination);
+    }
+    return outBus;
+  }
   function tone(freq, when, dur, vol) {
     if (!ctx) return;
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -43,7 +54,7 @@
     g.gain.setValueAtTime(0.0001, when);
     g.gain.exponentialRampToValueAtTime(vol, when + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    o.connect(g); g.connect(ctx.destination);
+    o.connect(g); g.connect(outNode());
     o.start(when); o.stop(when + dur + 0.02);
   }
 
