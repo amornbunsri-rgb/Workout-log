@@ -4187,9 +4187,7 @@
       }
 
       el.onclick = () => {
-        selectedCalDate = (selectedCalDate === iso) ? null : iso;
-        dateInput.value = iso;
-        updateHeaderDateDisplay();
+        selectedCalDate = (selectedCalDate === iso) ? null : iso; // highlight only: the logging date (header) is not changed
         renderCalendar();
       };
       calGrid.appendChild(el);
